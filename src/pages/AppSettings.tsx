@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'preact/hooks';
+import { route } from 'preact-router';
 import { db } from '../db/schema';
 
 type Theme = 'system' | 'light' | 'dark';
@@ -12,6 +13,7 @@ export function AppSettings(_props: RouteProps) {
   const [currency, setCurrency] = useState<Currency>('IDR');
   const [periodStartDay, setPeriodStartDay] = useState<number>(25);
   const [theme, setTheme] = useState<Theme>('system');
+  const [hasPIN, setHasPIN] = useState(false);
   
   useEffect(() => {
     loadSettings();
@@ -21,10 +23,12 @@ export function AppSettings(_props: RouteProps) {
     const currencySetting = await db.settings.get('currency');
     const periodSetting = await db.settings.get('periodStartDay');
     const themeSetting = await db.settings.get('theme');
+    const pinHashSetting = await db.settings.get('pinHash');
     
     if (currencySetting) setCurrency(JSON.parse(currencySetting.value));
     if (periodSetting) setPeriodStartDay(JSON.parse(periodSetting.value));
     if (themeSetting) setTheme(JSON.parse(themeSetting.value));
+    if (pinHashSetting) setHasPIN(true);
   }
   
   async function saveSetting(key: string, value: any) {
@@ -81,6 +85,29 @@ export function AppSettings(_props: RouteProps) {
               <option value="dark">Dark</option>
             </select>
           </div>
+        </div>
+        
+        <div class="setting-group">
+          <h2>Keamanan</h2>
+          
+          <div class="setting-item">
+            <label>Kunci PIN</label>
+            <button 
+              class="btn-secondary"
+              onClick={() => route(hasPIN ? '/pin-manage' : '/pin-setup')}
+            >
+              {hasPIN ? 'Kelola PIN' : 'Aktifkan PIN'}
+            </button>
+          </div>
+          
+          {hasPIN && (
+            <div class="setting-warning">
+              <small>
+                ⚠️ <strong>Catatan:</strong> PIN hanya mengunci layar app. 
+                Data di HP tidak dienkripsi.
+              </small>
+            </div>
+          )}
         </div>
         
         <div class="setting-group">

@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useState, useEffect } from 'preact/hooks';
 import Router from 'preact-router';
 import { Home } from './pages/Home';
 import { Transactions } from './pages/Transactions';
@@ -15,15 +15,80 @@ import { BudgetForm } from './pages/BudgetForm';
 import { More } from './pages/More';
 import { Settings } from './pages/Settings';
 import { AppSettings } from './pages/AppSettings';
+import { PINSetup } from './pages/PINSetup';
+import { PINManage } from './pages/PINManage';
 import { BottomNav } from './components/BottomNav';
 import { FloatingAddButton } from './components/FloatingAddButton';
+import { LockScreen } from './components/LockScreen';
+import { db } from './db/schema';
+
+const BACKGROUND_TIMEOUT = 60000; // 1 menit
 
 export function App() {
   const [currentPath, setCurrentPath] = useState('/');
+  const [isLocked, setIsLocked] = useState(false);
+  const [hasPIN, setHasPIN] = useState(false);
+  const [isInitialized, setIsInitialized] = useState(false);
+  const [lastActiveTime, setLastActiveTime] = useState(Date.now());
+  
+  useEffect(() => {
+    checkPINStatus();
+  }, []);
+  
+  useEffect(() => {
+    if (!hasPIN) return;
+    
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        // App masuk background
+        setLastActiveTime(Date.now());
+      } else {
+        // App kembali ke foreground
+        const now = Date.now();
+        const timeInBackground = now - lastActiveTime;
+        
+        if (timeInBackground > BACKGROUND_TIMEOUT) {
+          setIsLocked(true);
+        }
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [hasPIN, lastActiveTime]);
+  
+  async function checkPINStatus() {
+    const pinHashSetting = await db.settings.get('pinHash');
+    const hasPINEnabled = !!pinHashSetting;
+    
+    setHasPIN(hasPINEnabled);
+    setIsLocked(hasPINEnabled); // Lock screen on app start if PIN is enabled
+    setIsInitialized(true);
+  }
+  
+  const handleUnlock = () => {
+    setIsLocked(false);
+    setLastActiveTime(Date.now());
+  };
   
   const handleRoute = (e: any) => {
     setCurrentPath(e.url);
   };
+  
+  if (!isInitialized) {
+    return <div class="app">Loading...</div>;
+  }
+  
+  if (isLocked) {
+    return (
+      <div class="app">
+        <LockScreen onUnlock={handleUnlock} />
+      </div>
+    );
+  }
   
   return (
     <div class="app">
@@ -47,6 +112,8 @@ export function App() {
           <More path="/more" />
           <Settings path="/settings" />
           <AppSettings path="/app-settings" />
+          <PINSetup path="/pin-setup" />
+          <PINManage path="/pin-manage" />
         </Router>
       </main>
       <FloatingAddButton currentPath={currentPath} />
