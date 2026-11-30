@@ -22,7 +22,11 @@ import { Backup } from './pages/Backup';
 import { BottomNav } from './components/BottomNav';
 import { FloatingAddButton } from './components/FloatingAddButton';
 import { LockScreen } from './components/LockScreen';
+import PWAUpdateBanner from './components/PWAUpdateBanner';
+import OfflineIndicator from './components/OfflineIndicator';
+import InstallPrompt from './components/InstallPrompt';
 import { db } from './db/schema';
+import { requestPersistentStorage } from './utils/storage-persist';
 
 const BACKGROUND_TIMEOUT = 60000; // 1 menit
 
@@ -35,6 +39,7 @@ export function App() {
   
   useEffect(() => {
     checkPINStatus();
+    requestPersistentStorage();
   }, []);
   
   useEffect(() => {
@@ -94,6 +99,9 @@ export function App() {
   
   return (
     <div class="app">
+      <PWAUpdateBanner />
+      <OfflineIndicator />
+      <InstallPrompt />
       <main class="main-content">
         <Router onChange={handleRoute}>
           <Home path="/" />
