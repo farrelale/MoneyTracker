@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'preact/hooks';
+import { route } from 'preact-router';
 import { db, Category } from '../db/schema';
 
 interface CategoryPickerProps {
@@ -45,6 +46,16 @@ export function CategoryPicker({ type, onSelect, onClose }: CategoryPickerProps)
               </div>
             ))}
           </div>
+          
+          <button 
+            class="btn-primary btn-block"
+            onClick={() => {
+              onClose();
+              route(`/categories/new?type=${type}`);
+            }}
+          >
+            + Buat Kategori Baru
+          </button>
         </div>
       </div>
     </div>
