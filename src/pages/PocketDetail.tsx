@@ -1,3 +1,4 @@
+import { toLocalDateString } from '../utils/date';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { route } from 'preact-router';
 import { db, Pocket, Transaction } from '../db/schema';
@@ -173,8 +174,8 @@ export function PocketDetail(props: RouteProps) {
         const endDate = new Date(startDate);
         endDate.setDate(startDate.getDate() + 6);
         period = {
-          start: startDate.toISOString().split('T')[0],
-          end: endDate.toISOString().split('T')[0]
+          start: toLocalDateString(startDate),
+          end: toLocalDateString(endDate)
         };
       } else if (periodType === 'month') {
         period = { ...currentPeriod };
@@ -184,8 +185,8 @@ export function PocketDetail(props: RouteProps) {
         endDate.setMonth(endDate.getMonth() + 1);
         endDate.setDate(endDate.getDate() - 1);
         period = {
-          start: startDate.toISOString().split('T')[0],
-          end: endDate.toISOString().split('T')[0]
+          start: toLocalDateString(startDate),
+          end: toLocalDateString(endDate)
         };
       } else {
         // year
@@ -326,7 +327,7 @@ export function PocketDetail(props: RouteProps) {
     }
     
     // Convert to array and sort
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     const grouped: TransactionGroup[] = [];
     
     for (const [date, txs] of groups.entries()) {
@@ -390,7 +391,7 @@ export function PocketDetail(props: RouteProps) {
     const nextPeriod = getNextPeriod(currentPeriod, periodType, periodStartDay);
     
     // Cek apakah periode masa depan
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     if (nextPeriod.start > today) return;
     
     setCurrentPeriod(nextPeriod);
@@ -398,7 +399,7 @@ export function PocketDetail(props: RouteProps) {
 
   const isNextPeriodDisabled = () => {
     const nextPeriod = getNextPeriod(currentPeriod, periodType, periodStartDay);
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     return nextPeriod.start > today;
   };
 

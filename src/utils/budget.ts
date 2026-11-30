@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 import { db } from '../db/schema';
 import { Period } from './period';
 
@@ -22,7 +23,7 @@ export async function getBudgetStatus(
   const budget = await db.budgets.where('categoryId').equals(categoryId).first();
   if (!budget) return null;
   
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
   
   const transactions = await db.transactions
     .where('date')

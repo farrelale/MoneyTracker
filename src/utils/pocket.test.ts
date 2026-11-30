@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db, Pocket } from '../db/schema';
 import { calculatePocketBalance } from './balance';
@@ -254,7 +255,7 @@ describe('Pocket Management', () => {
 
   it('transaksi pocket yang diarsip tetap terhitung', async () => {
     const now = Date.now();
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     // Buat kategori
     const catId = await db.categories.add({

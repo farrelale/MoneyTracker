@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../db/schema';
 
@@ -104,7 +105,7 @@ describe('Category Management', () => {
 
   it('kategori custom dengan transaksi hanya bisa di-soft-delete', async () => {
     const now = Date.now();
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     // Buat kategori
     const catId = await db.categories.add({
@@ -157,7 +158,7 @@ describe('Category Management', () => {
 
   it('transaksi lama tetap menampilkan nama dan emoji kategori yang dihapus', async () => {
     const now = Date.now();
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     // Buat kategori
     const catId = await db.categories.add({
@@ -340,7 +341,7 @@ describe('Default Category Management', () => {
 
   it('transaksi lama tetap menampilkan nama dan emoji kategori bawaan yang dihapus', async () => {
     const now = Date.now();
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     // Buat kategori bawaan
     const defaultCatId = await db.categories.add({

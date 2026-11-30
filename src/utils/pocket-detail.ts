@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 import { db } from '../db/schema';
 import { Period } from './period';
 
@@ -100,7 +101,7 @@ export async function getPocketPeriodData(
   // Hitung saldo awal periode (saldo akhir periode sebelumnya)
   const periodStartDate = new Date(period.start);
   periodStartDate.setDate(periodStartDate.getDate() - 1);
-  const prevPeriodEnd = periodStartDate.toISOString().split('T')[0];
+  const prevPeriodEnd = toLocalDateString(periodStartDate);
   
   const startBalance = await calculatePocketEndBalance(pocketId, prevPeriodEnd);
   
@@ -144,8 +145,8 @@ export function getLast6Periods(currentPeriod: Period, startDay: number): Period
     prevEnd.setDate(prevEnd.getDate() - 1);
     
     periods.unshift({
-      start: prevStart.toISOString().split('T')[0],
-      end: prevEnd.toISOString().split('T')[0]
+      start: toLocalDateString(prevStart),
+      end: toLocalDateString(prevEnd)
     });
   }
   
@@ -166,8 +167,8 @@ export function getLast6Weeks(currentWeek: Period): Period[] {
     prevEnd.setDate(prevStart.getDate() + 6);
     
     periods.unshift({
-      start: prevStart.toISOString().split('T')[0],
-      end: prevEnd.toISOString().split('T')[0]
+      start: toLocalDateString(prevStart),
+      end: toLocalDateString(prevEnd)
     });
   }
   
@@ -198,7 +199,7 @@ export async function getPocketTransactions(
   pocketId: number,
   period: Period
 ): Promise<any[]> {
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
   const endDate = period.end > today ? today : period.end;
   
   const transactions = await db.transactions

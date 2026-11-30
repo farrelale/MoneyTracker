@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 export interface Period {
   start: string; // 'YYYY-MM-DD'
   end: string;   // 'YYYY-MM-DD'
@@ -38,8 +39,8 @@ export function getCurrentPeriod(startDay: number): Period {
   periodEnd.setDate(periodEnd.getDate() - 1);
   
   return {
-    start: periodStart.toISOString().split('T')[0],
-    end: periodEnd.toISOString().split('T')[0]
+    start: toLocalDateString(periodStart),
+    end: toLocalDateString(periodEnd)
   };
 }
 
@@ -58,8 +59,8 @@ export function getCurrentWeek(): Period {
   sunday.setDate(monday.getDate() + 6);
   
   return {
-    start: monday.toISOString().split('T')[0],
-    end: sunday.toISOString().split('T')[0]
+    start: toLocalDateString(monday),
+    end: toLocalDateString(sunday)
   };
 }
 
@@ -86,8 +87,8 @@ export function getNextPeriod(period: Period, type: 'week' | 'month' | 'year', _
     nextEnd.setDate(nextStart.getDate() + 6);
     
     return {
-      start: nextStart.toISOString().split('T')[0],
-      end: nextEnd.toISOString().split('T')[0]
+      start: toLocalDateString(nextStart),
+      end: toLocalDateString(nextEnd)
     };
   }
   
@@ -100,8 +101,8 @@ export function getNextPeriod(period: Period, type: 'week' | 'month' | 'year', _
     nextEnd.setDate(nextEnd.getDate() - 1);
     
     return {
-      start: nextStart.toISOString().split('T')[0],
-      end: nextEnd.toISOString().split('T')[0]
+      start: toLocalDateString(nextStart),
+      end: toLocalDateString(nextEnd)
     };
   }
   
@@ -125,8 +126,8 @@ export function getPrevPeriod(period: Period, type: 'week' | 'month' | 'year', _
     prevEnd.setDate(prevStart.getDate() + 6);
     
     return {
-      start: prevStart.toISOString().split('T')[0],
-      end: prevEnd.toISOString().split('T')[0]
+      start: toLocalDateString(prevStart),
+      end: toLocalDateString(prevEnd)
     };
   }
   
@@ -139,8 +140,8 @@ export function getPrevPeriod(period: Period, type: 'week' | 'month' | 'year', _
     prevEnd.setDate(prevEnd.getDate() - 1);
     
     return {
-      start: prevStart.toISOString().split('T')[0],
-      end: prevEnd.toISOString().split('T')[0]
+      start: toLocalDateString(prevStart),
+      end: toLocalDateString(prevEnd)
     };
   }
   

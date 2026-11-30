@@ -1,3 +1,4 @@
+import { toLocalDateString } from '../utils/date';
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { route } from 'preact-router';
 import { db, Category, Pocket, Transaction } from '../db/schema';
@@ -20,7 +21,7 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
   const [pocketId, setPocketId] = useState<number | null>(null);
   const [fromPocketId, setFromPocketId] = useState<number | null>(null);
   const [toPocketId, setToPocketId] = useState<number | null>(null);
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(toLocalDateString(new Date()));
   const [note, setNote] = useState('');
   const [photoId, setPhotoId] = useState<number | null>(null);
   const [photoPreviewURL, setPhotoPreviewURL] = useState<string | null>(null);

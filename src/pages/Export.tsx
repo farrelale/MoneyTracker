@@ -1,3 +1,4 @@
+import { toLocalDateString } from '../utils/date';
 import { useState, useEffect } from 'preact/hooks';
 import { route } from 'preact-router';
 import { db } from '../db/schema';
@@ -34,7 +35,7 @@ export function Export(_props: RouteProps) {
   const getDateRangeValues = async () => {
     const today = new Date();
     let startDate = '';
-    let endDate = today.toISOString().split('T')[0];
+    let endDate = toLocalDateString(today);
 
     if (dateRange === 'current') {
       const periodStartDay = parseInt(await getSetting('periodStartDay', '25'));
@@ -74,8 +75,8 @@ export function Export(_props: RouteProps) {
     periodEnd.setDate(periodEnd.getDate() - 1);
 
     return {
-      start: periodStart.toISOString().split('T')[0],
-      end: periodEnd.toISOString().split('T')[0]
+      start: toLocalDateString(periodStart),
+      end: toLocalDateString(periodEnd)
     };
   };
 
@@ -144,7 +145,7 @@ export function Export(_props: RouteProps) {
 
       // Unused for now, but kept for future reference
       // const currency = await getSetting('currency', 'IDR');
-      const dateStr = new Date().toISOString().split('T')[0].replace(/-/g, '');
+      const dateStr = toLocalDateString(new Date()).replace(/-/g, '');
       
       if (format === 'csv') {
         const filename = `MoniKu_${dateStr}.csv`;

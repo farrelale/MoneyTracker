@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../db/schema';
 import { getBucketedTotals } from './stats';
@@ -10,7 +11,7 @@ describe('getBucketedTotals', () => {
 
   it('should return 1 bucket for day period', async () => {
     // Add transactions for today
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     await db.transactions.bulkAdd([
       {
@@ -107,7 +108,7 @@ describe('getBucketedTotals', () => {
     const today = new Date();
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
-    const tomorrowStr = tomorrow.toISOString().split('T')[0];
+    const tomorrowStr = toLocalDateString(tomorrow);
     
     await db.transactions.add({
       type: 'income',
@@ -131,7 +132,7 @@ describe('getBucketedTotals', () => {
   });
 
   it('should exclude soft-deleted transactions', async () => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     await db.transactions.add({
       type: 'income',
@@ -155,7 +156,7 @@ describe('getBucketedTotals', () => {
   });
 
   it('should exclude transfer transactions', async () => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     await db.transactions.add({
       type: 'transfer',
