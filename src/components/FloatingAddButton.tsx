@@ -1,4 +1,5 @@
 import { route } from 'preact-router';
+import { IconPlus } from './Icons';
 
 interface FloatingAddButtonProps {
   currentPath: string;
@@ -28,7 +29,9 @@ export function FloatingAddButton({ currentPath }: FloatingAddButtonProps) {
 
   return (
     <button class="fab" onClick={handleClick} aria-label="Tambah transaksi">
-      <span class="fab-icon">+</span>
+      <span class="fab-icon">
+        <IconPlus size={32} />
+      </span>
     </button>
   );
 }
