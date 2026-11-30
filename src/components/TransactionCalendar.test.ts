@@ -1,3 +1,4 @@
+import { toLocalDateString } from '../utils/date';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../db/schema';
 
@@ -27,7 +28,7 @@ describe('Transaction Calendar Data', () => {
     
     // Add sample transactions
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
+    const todayStr = toLocalDateString(today);
     
     await db.transactions.add({
       type: 'expense',
@@ -53,7 +54,7 @@ describe('Transaction Calendar Data', () => {
   });
 
   it('should aggregate transaction totals per day', async () => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     const transactions = await db.transactions
       .filter(tx => !tx.deletedAt && tx.date === today)
@@ -75,7 +76,7 @@ describe('Transaction Calendar Data', () => {
   });
 
   it('should not count soft-deleted transactions', async () => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     // Soft-delete one transaction
     const transactions = await db.transactions.toArray();
@@ -101,7 +102,7 @@ describe('Transaction Calendar Data', () => {
     // Add future transaction
     const future = new Date();
     future.setDate(future.getDate() + 7);
-    const futureStr = future.toISOString().split('T')[0];
+    const futureStr = toLocalDateString(future);
     
     await db.transactions.add({
       type: 'expense',
@@ -114,7 +115,7 @@ describe('Transaction Calendar Data', () => {
       updatedAt: Date.now()
     });
     
-    const today = new Date().toISOString().split('T')[0];
+    const today = toLocalDateString(new Date());
     
     // Calendar should only count up to today
     const todayTxs = await db.transactions
@@ -135,7 +136,7 @@ describe('Transaction Calendar Data', () => {
     
     // Add transaction in current month
     const now = new Date();
-    const thisMonthStr = now.toISOString().split('T')[0];
+    const thisMonthStr = toLocalDateString(now);
     
     await db.transactions.add({
       type: 'expense',
@@ -162,7 +163,7 @@ describe('Transaction Calendar Data', () => {
     // Add transaction in previous month
     const prevMonth = new Date();
     prevMonth.setMonth(prevMonth.getMonth() - 1);
-    const prevMonthStr = prevMonth.toISOString().split('T')[0];
+    const prevMonthStr = toLocalDateString(prevMonth);
     
     await db.transactions.add({
       type: 'expense',
@@ -179,8 +180,8 @@ describe('Transaction Calendar Data', () => {
     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
     const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     
-    const startStr = firstDay.toISOString().split('T')[0];
-    const endStr = lastDay.toISOString().split('T')[0];
+    const startStr = toLocalDateString(firstDay);
+    const endStr = toLocalDateString(lastDay);
     
     const currentMonthTxs = await db.transactions
       .filter(tx => !tx.deletedAt && tx.date >= startStr && tx.date <= endStr)

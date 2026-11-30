@@ -23,10 +23,6 @@ import '@fontsource/montserrat/700.css';
 
 import './styles/main.css';
 
-// Initialize database dengan seed data
-seedDatabase().then(() => {
-  console.log('Database initialized');
-});
 
 // Apply theme and font on startup
 const savedTheme = loadTheme();
@@ -43,4 +39,10 @@ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () 
   }
 });
 
-render(<App />, document.getElementById('app')!);
+// Seed (kategori bawaan + pocket Cash) harus selesai sebelum App dibuka,
+// agar cek onboarding dan halaman pertama melihat data yang lengkap.
+seedDatabase()
+  .catch((err) => console.error('Seed gagal:', err))
+  .finally(() => {
+    render(<App />, document.getElementById('app')!);
+  });

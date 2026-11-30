@@ -32,6 +32,7 @@ import OfflineIndicator from './components/OfflineIndicator';
 import InstallPrompt from './components/InstallPrompt';
 import { db } from './db/schema';
 import { requestPersistentStorage } from './utils/storage-persist';
+import { shouldShowOnboarding as checkOnboarding } from './utils/onboarding';
 
 const BACKGROUND_TIMEOUT = 60000; // 1 menit
 const hashHistory = createHashHistory();
@@ -87,34 +88,8 @@ export function App() {
   
   async function shouldShowOnboarding(): Promise<boolean> {
     try {
-      // Check if onboarding already done
-      const onboardingDone = await db.settings.get('onboardingDone');
-      if (onboardingDone?.value === 'true') {
-        return false;
-      }
-      
-      // Check if user has existing data (old user)
-      const pockets = await db.pockets.toArray();
-      const userPockets = pockets.filter(p => !p.archivedAt);
-      
-      // Check if there are any transactions
-      const transactions = await db.transactions
-        .filter(tx => !tx.deletedAt)
-        .count();
-      
-      // If user has pockets or transactions, they're an old user - no onboarding
-      if (userPockets.length > 0 || transactions > 0) {
-        // Mark as done so we don't check again
-        await db.settings.put({
-          key: 'onboardingDone',
-          value: 'true',
-          updatedAt: Date.now()
-        });
-        return false;
-      }
-      
-      // New user needs onboarding
-      return true;
+      // main.tsx baru me-render App setelah seed selesai, jadi data sudah siap
+      return await checkOnboarding();
     } catch (error) {
       console.error('Error checking onboarding status:', error);
       return false;

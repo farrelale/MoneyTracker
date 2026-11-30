@@ -3042,9 +3042,6 @@ body {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-}ay: flex;
-  flex-direction: column;
-  gap: 0.25rem;
 }
 
 .transaction-title {

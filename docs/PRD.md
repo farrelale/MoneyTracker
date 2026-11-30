@@ -14,7 +14,7 @@ Aplikasi pencatat uang pribadi untuk HP sendiri (tidak dijual, gratis). Mencatat
 | Data | Lokal di HP (IndexedDB). Tidak ada server di V1. |
 | Nama app | MoniKu |
 | Mata uang | Satu mata uang untuk seluruh app: IDR atau USD (pilih di Setting). Default IDR. |
-| Font | Bisa dipilih di Setting: Inter (default), Plus Jakarta Sans, Assistant (font Kiro Crew). Semua gratis dari Google Fonts. |
+| Font | Bisa dipilih di Setting: Inter (default), Plus Jakarta Sans, Montserrat. Disimpan di HP (offline, @fontsource). |
 | Tema awal | Ikut pengaturan HP (light/dark) |
 | Bahasa app | Indonesia |
 | Framework | Web biasa (bukan Flutter) |
@@ -100,7 +100,7 @@ Aplikasi pencatat uang pribadi untuk HP sendiri (tidak dijual, gratis). Mencatat
 - Bersih, minimalis, mudah untuk orang awam
 - Navigasi di bawah, tombol tambah transaksi besar (jangkauan jempol)
 - Format: Rp25.000 atau $4.00
-- Tema: Light, Dark, Emerald, Rosé Pine, AMOLED (+ tema lain nanti). Memakai CSS variables.
+- Tema: Ikut HP (default), Light, Dark, Emerald, Rosé Pine, AMOLED. Memakai CSS variables. Ikon app: logo dompet hijau dari user (public/brand/logo-moniku.png).
 - Font modern, jelas, mudah dibaca (usul: Inter atau Plus Jakarta Sans)
 
 ### Grafik per konteks
@@ -267,6 +267,13 @@ sequenceDiagram
 - Detail Pocket (ketuk pocket di tab Pocket): saldo + perubahan dari periode lalu, filter Minggu/Bulan/Tahun, grafik "Tren saldo" (saldo akhir tiap periode, ketuk titik = saldo), kartu Masuk/Keluar periode ini (termasuk transfer), daftar transaksi pocket itu saja dengan filter Semua/Masuk/Keluar/Transfer, tombol + yang otomatis memilih pocket ini
 
 ## 12. Pertanyaan Terbuka
-1. Ikon aplikasi.
-2. Warna tema final.
+1. ~~Ikon aplikasi~~ (selesai: logo user, perlu versi resolusi tinggi).
+2. ~~Warna tema final~~ (selesai: hijau emerald selaras logo).
 3. Persetujuan usulan navigasi di bagian 11.
+
+## 13. Tambahan Fase 9
+- Onboarding untuk pengguna baru: mata uang, tanggal mulai periode, pocket pertama, PIN (boleh lewati). Pengguna lama tidak dipaksa.
+- Tab Transaksi: Daftar / Kalender (total per tanggal, ketuk tanggal = transaksi hari itu).
+- Hapus transaksi: snackbar 3 detik dengan tombol Batalkan.
+- Foto transaksi: ketuk untuk layar penuh.
+- Peringatan penyimpanan >80% di Home.
