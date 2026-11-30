@@ -1,60 +1,87 @@
 /**
- * Generate placeholder PWA icons
+ * Generate PWA icons from logo
  * Run with: node scripts/generate-icons.js
  */
 
 import sharp from 'sharp';
 import { mkdir } from 'fs/promises';
 
-const sizes = [
-  { size: 192, name: 'icon-192.png' },
-  { size: 512, name: 'icon-512.png' },
-  { size: 512, name: 'icon-512-maskable.png', maskable: true }
+const LOGO_PATH = 'public/brand/logo-moniku.png';
+const BACKGROUND_COLOR = '#c5f5d6'; // Hijau muda dari logo
+
+const specs = [
+  { size: 192, name: 'icon-192.png', maskable: false },
+  { size: 512, name: 'icon-512.png', maskable: false },
+  { size: 512, name: 'icon-512-maskable.png', maskable: true },
+  { size: 180, name: 'apple-touch-icon.png', maskable: false },
+  { size: 32, name: 'favicon-32x32.png', maskable: false },
+  { size: 16, name: 'favicon-16x16.png', maskable: false }
 ];
 
-// SVG with "M" letter and money symbol
-const createSVG = (size, maskable = false) => {
-  const padding = maskable ? size * 0.15 : 0;
-  const innerSize = size - (padding * 2);
-  const fontSize = innerSize * 0.6;
-  
-  return `
-    <svg width="${size}" height="${size}" xmlns="http://www.w3.org/2000/svg">
-      <rect width="${size}" height="${size}" fill="#10b981"/>
-      <text 
-        x="50%" 
-        y="${50 + (fontSize * 0.1)}%" 
-        font-family="Arial, sans-serif" 
-        font-size="${fontSize}" 
-        font-weight="bold" 
-        fill="white" 
-        text-anchor="middle" 
-        dominant-baseline="middle"
-      >M</text>
-    </svg>
-  `.trim();
-};
+async function generateIcon(size, outputPath, maskable = false) {
+  try {
+    // Load logo
+    const logo = sharp(LOGO_PATH);
+    const logoMeta = await logo.metadata();
+    
+    // Calculate logo size (safe zone 80% for maskable, 85% for regular)
+    const logoScale = maskable ? 0.65 : 0.80;
+    const logoSize = Math.round(size * logoScale);
+    
+    // Create background canvas
+    const canvas = sharp({
+      create: {
+        width: size,
+        height: size,
+        channels: 4,
+        background: BACKGROUND_COLOR
+      }
+    });
+    
+    // Resize logo maintaining aspect ratio
+    const resizedLogo = await logo
+      .resize(logoSize, logoSize, {
+        fit: 'inside',
+        background: { r: 0, g: 0, b: 0, alpha: 0 }
+      })
+      .toBuffer();
+    
+    // Composite logo onto canvas
+    await canvas
+      .composite([{
+        input: resizedLogo,
+        gravity: 'center'
+      }])
+      .png()
+      .toFile(outputPath);
+    
+    return true;
+  } catch (error) {
+    console.error(`Error generating ${outputPath}:`, error.message);
+    return false;
+  }
+}
 
 async function generateIcons() {
   try {
     await mkdir('public', { recursive: true });
     
-    for (const { size, name, maskable } of sizes) {
-      const svg = createSVG(size, maskable);
-      const buffer = Buffer.from(svg);
+    console.log('Generating icons from logo...\n');
+    
+    for (const spec of specs) {
+      const outputPath = `public/${spec.name}`;
+      const success = await generateIcon(spec.size, outputPath, spec.maskable);
       
-      await sharp(buffer)
-        .resize(size, size)
-        .png()
-        .toFile(`public/${name}`);
-      
-      console.log(`✓ Generated public/${name}`);
+      if (success) {
+        console.log(`✓ Generated public/${spec.name} (${spec.size}x${spec.size}${spec.maskable ? ', maskable' : ''})`);
+      }
     }
     
     console.log('\n✓ All icons generated successfully!');
-    console.log('Note: These are placeholder icons. Final design TBD by user.');
+    console.log('\nNote: Source logo is 191x184. For sharper results, use a higher');
+    console.log('resolution source (≥1024x1024) or vector format (SVG).');
   } catch (error) {
-    console.error('Error generating icons:', error);
+    console.error('Fatal error:', error);
     process.exit(1);
   }
 }

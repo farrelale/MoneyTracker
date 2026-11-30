@@ -3,7 +3,8 @@ import { route } from 'preact-router';
 import { db } from '../db/schema';
 import { isStoragePersisted, getStorageEstimate, formatBytes } from '../utils/storage-persist';
 
-type Theme = 'system' | 'light' | 'dark';
+type Theme = 'system' | 'light' | 'dark' | 'emerald' | 'rose-pine' | 'amoled';
+type Font = 'inter' | 'plus-jakarta-sans' | 'montserrat';
 type Currency = 'IDR' | 'USD';
 
 interface RouteProps {
@@ -14,6 +15,7 @@ export function AppSettings(_props: RouteProps) {
   const [currency, setCurrency] = useState<Currency>('IDR');
   const [periodStartDay, setPeriodStartDay] = useState<number>(25);
   const [theme, setTheme] = useState<Theme>('system');
+  const [font, setFont] = useState<Font>('inter');
   const [hasPIN, setHasPIN] = useState(false);
   const [storagePersisted, setStoragePersisted] = useState<boolean | null>(null);
   const [storageInfo, setStorageInfo] = useState<{ usage: number; quota: number; percentage: number } | null>(null);
@@ -34,12 +36,14 @@ export function AppSettings(_props: RouteProps) {
   async function loadSettings() {
     const currencySetting = await db.settings.get('currency');
     const periodSetting = await db.settings.get('periodStartDay');
-    const themeSetting = await db.settings.get('theme');
+    const themeSetting = localStorage.getItem('theme');
+    const fontSetting = localStorage.getItem('font');
     const pinHashSetting = await db.settings.get('pinHash');
     
     if (currencySetting) setCurrency(JSON.parse(currencySetting.value));
     if (periodSetting) setPeriodStartDay(JSON.parse(periodSetting.value));
-    if (themeSetting) setTheme(JSON.parse(themeSetting.value));
+    if (themeSetting) setTheme(themeSetting as Theme);
+    if (fontSetting) setFont(fontSetting as Font);
     if (pinHashSetting) setHasPIN(true);
   }
   
@@ -63,28 +67,77 @@ export function AppSettings(_props: RouteProps) {
   
   async function handleThemeChange(newTheme: Theme) {
     setTheme(newTheme);
-    await saveSetting('theme', newTheme);
+    localStorage.setItem('theme', newTheme);
     applyTheme(newTheme);
+  }
+  
+  async function handleFontChange(newFont: Font) {
+    setFont(newFont);
+    localStorage.setItem('font', newFont);
+    applyFont(newFont);
   }
   
   function applyTheme(newTheme: Theme) {
     const root = document.documentElement;
     
+    // Remove all theme classes
+    root.classList.remove('theme-dark');
+    root.removeAttribute('data-theme');
+    
     if (newTheme === 'system') {
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      root.classList.toggle('theme-dark', prefersDark);
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (isDark) {
+        root.classList.add('theme-dark');
+      }
+    } else if (newTheme === 'light') {
+      // Light is default, no class needed
     } else if (newTheme === 'dark') {
-      root.classList.add('theme-dark');
+      root.setAttribute('data-theme', 'dark');
     } else {
-      root.classList.remove('theme-dark');
+      // emerald, rose-pine, amoled
+      root.setAttribute('data-theme', newTheme);
+    }
+    
+    // Update meta theme-color
+    updateThemeColor(newTheme);
+  }
+  
+  function applyFont(newFont: Font) {
+    const fontMap: Record<Font, string> = {
+      'inter': 'Inter',
+      'plus-jakarta-sans': '"Plus Jakarta Sans"',
+      'montserrat': 'Montserrat'
+    };
+    
+    const fontFamily = fontMap[newFont];
+    document.documentElement.style.setProperty('--font-family', fontFamily);
+  }
+  
+  function updateThemeColor(currentTheme: Theme) {
+    const themeColors: Record<string, string> = {
+      'light': '#ffffff',
+      'dark': '#1f2937',
+      'system': window.matchMedia('(prefers-color-scheme: dark)').matches ? '#1f2937' : '#ffffff',
+      'emerald': '#ecfdf5',
+      'rose-pine': '#191724',
+      'amoled': '#000000'
+    };
+    
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', themeColors[currentTheme] || themeColors['light']);
     }
   }
   
   return (
     <div class="page">
       <div class="page-header">
-        <h1>Pengaturan</h1>
+        <button class="btn-back" onClick={() => route('/more')}>‹</button>
+        <div class="page-header-content">
+          <h1>Pengaturan</h1>
+        </div>
       </div>
+      
       <div class="page-content settings">
         <div class="setting-group">
           <h2>Tampilan</h2>
@@ -95,7 +148,21 @@ export function AppSettings(_props: RouteProps) {
               <option value="system">Ikut HP</option>
               <option value="light">Light</option>
               <option value="dark">Dark</option>
+              <option value="emerald">Emerald</option>
+              <option value="rose-pine">Rosé Pine</option>
+              <option value="amoled">AMOLED</option>
             </select>
+            <small>Tema mengubah warna keseluruhan aplikasi</small>
+          </div>
+          
+          <div class="setting-item">
+            <label>Font</label>
+            <select value={font} onChange={(e) => handleFontChange((e.target as HTMLSelectElement).value as Font)}>
+              <option value="inter">Inter (default)</option>
+              <option value="plus-jakarta-sans">Plus Jakarta Sans</option>
+              <option value="montserrat">Montserrat</option>
+            </select>
+            <small>Pilihan font berlaku di seluruh aplikasi</small>
           </div>
         </div>
         
@@ -210,3 +277,4 @@ export function AppSettings(_props: RouteProps) {
     </div>
   );
 }
+
