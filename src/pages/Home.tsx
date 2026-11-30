@@ -138,7 +138,15 @@ export function Home(_props: RouteProps) {
             ‹
           </button>
           
-          <div class="balance-card">
+          <div 
+            class="balance-card"
+            onClick={() => {
+              if (currentIndex > 0 && pockets[currentIndex - 1]) {
+                route(`/pockets/${pockets[currentIndex - 1].id}`);
+              }
+            }}
+            style={currentIndex > 0 ? "cursor: pointer;" : ""}
+          >
             <div class="balance-card-title">
               <span class="balance-emoji">{displayEmoji}</span>
               <span>{displayTitle}</span>
@@ -151,7 +159,10 @@ export function Home(_props: RouteProps) {
                 <span 
                   key={i} 
                   class={`dot ${i === currentIndex ? 'active' : ''}`}
-                  onClick={() => setCurrentIndex(i)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCurrentIndex(i);
+                  }}
                 />
               ))}
             </div>
@@ -174,7 +185,12 @@ export function Home(_props: RouteProps) {
               <p class="text-muted">Belum ada pocket</p>
             ) : (
               pockets.map(pocket => (
-                <div key={pocket.id} class="pocket-summary-item">
+                <div 
+                  key={pocket.id} 
+                  class="pocket-summary-item"
+                  onClick={() => route(`/pockets/${pocket.id}`)}
+                  style="cursor: pointer;"
+                >
                   <span class="pocket-emoji">{pocket.emoji}</span>
                   <span class="pocket-name">{pocket.name}</span>
                   <span class={`pocket-balance ${pocket.balance < 0 ? 'negative' : ''}`}>

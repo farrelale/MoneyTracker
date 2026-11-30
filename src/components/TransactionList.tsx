@@ -20,6 +20,7 @@ interface GroupedTransactions {
 export function TransactionList() {
   const [groupedTransactions, setGroupedTransactions] = useState<GroupedTransactions[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     loadTransactions();
@@ -27,13 +28,14 @@ export function TransactionList() {
 
   const loadTransactions = async () => {
     setLoading(true);
+    setError(null);
     
-    // Ambil semua transaksi yang tidak dihapus, urutkan dari terbaru
-    const transactions = await db.transactions
-      .where('deletedAt')
-      .equals(undefined as any)
-      .reverse()
-      .sortBy('date');
+    try {
+      // Ambil semua transaksi yang tidak dihapus, urutkan dari terbaru
+      const allTransactions = await db.transactions.toArray();
+      const transactions = allTransactions
+        .filter(tx => !tx.deletedAt)
+        .sort((a, b) => b.date.localeCompare(a.date));
     
     // Load details untuk setiap transaksi
     const transactionsWithDetails: TransactionWithDetails[] = [];
@@ -58,10 +60,15 @@ export function TransactionList() {
       transactionsWithDetails.push(details);
     }
 
-    // Kelompokkan per hari
-    const grouped = groupTransactionsByDate(transactionsWithDetails);
-    setGroupedTransactions(grouped);
-    setLoading(false);
+      // Kelompokkan per hari
+      const grouped = groupTransactionsByDate(transactionsWithDetails);
+      setGroupedTransactions(grouped);
+      setLoading(false);
+    } catch (error) {
+      console.error('Error loading transactions:', error);
+      setError('Gagal memuat transaksi');
+      setLoading(false);
+    }
   };
 
   const groupTransactionsByDate = (transactions: TransactionWithDetails[]): GroupedTransactions[] => {
@@ -130,6 +137,17 @@ export function TransactionList() {
     return (
       <div class="loading">
         <p>Memuat transaksi...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div class="error-state">
+        <p>{error}</p>
+        <button class="btn-retry" onClick={() => loadTransactions()}>
+          🔄 Coba Lagi
+        </button>
       </div>
     );
   }

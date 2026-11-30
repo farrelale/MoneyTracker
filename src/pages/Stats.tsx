@@ -8,9 +8,11 @@ import {
   getBalanceTrend,
   getPeriodSummary,
   CategorySpending,
-  DailyTotal
+  DailyTotal,
+  TrendPoint
 } from '../utils/stats';
 import { formatNumber } from '../utils/calculator';
+import { buildDonutChartConfig, buildBarChartConfig, buildLineChartConfig, CHART_COLORS } from '../utils/chartConfig';
 import type { Chart as ChartType } from 'chart.js';
 
 interface RouteProps {
@@ -22,8 +24,11 @@ export function Stats(_props: RouteProps) {
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [categoryData, setCategoryData] = useState<CategorySpending[]>([]);
+  const [dailyData, setDailyData] = useState<DailyTotal[]>([]);
+  const [trendData, setTrendData] = useState<TrendPoint[]>([]);
   const [summary, setSummary] = useState({ income: 0, expense: 0, net: 0 });
   const [chartLoaded, setChartLoaded] = useState(false);
+  const [chartError, setChartError] = useState<string | null>(null);
   
   const donutChartRef = useRef<HTMLCanvasElement>(null);
   const barChartRef = useRef<HTMLCanvasElement>(null);
@@ -33,227 +38,127 @@ export function Stats(_props: RouteProps) {
   const barChartInstance = useRef<ChartType | null>(null);
   const lineChartInstance = useRef<ChartType | null>(null);
 
+  // Load Chart.js library once on mount
   useEffect(() => {
     loadChartJS();
   }, []);
 
+  // Load data when period changes
   useEffect(() => {
     if (chartLoaded) {
       loadData();
     }
   }, [periodType, offset, chartLoaded]);
 
+  // Render charts after data loaded and canvas mounted
+  useEffect(() => {
+    if (!loading && chartLoaded && categoryData.length >= 0) {
+      renderCharts();
+    }
+  }, [loading, chartLoaded, categoryData, dailyData, trendData]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      donutChartInstance.current?.destroy();
+      barChartInstance.current?.destroy();
+      lineChartInstance.current?.destroy();
+    };
+  }, []);
+
   const loadChartJS = async () => {
     try {
       const { Chart, registerables } = await import('chart.js');
       Chart.register(...registerables);
       setChartLoaded(true);
+      setChartError(null);
     } catch (error) {
       console.error('Failed to load Chart.js:', error);
+      setChartError('Gagal memuat Chart.js. Periksa koneksi Anda.');
+      setChartLoaded(false);
     }
   };
 
   const loadData = async () => {
     setLoading(true);
     
-    const periodSetting = await db.settings.get('periodStartDay');
-    const startDay = periodSetting ? parseInt(periodSetting.value) : 25;
-    
-    const period = getPeriodByType(periodType, offset, startDay);
-    
-    // Load data
-    const [categories, daily, periodSummary] = await Promise.all([
-      getCategoryBreakdown(period, 'expense'),
-      getDailyTotals(period),
-      getPeriodSummary(period)
-    ]);
-    
-    setCategoryData(categories);
-    setSummary(periodSummary);
-    
-    // Render charts
-    await renderCharts(categories, daily, startDay);
-    
-    setLoading(false);
+    try {
+      const periodSetting = await db.settings.get('periodStartDay');
+      const startDay = periodSetting ? parseInt(periodSetting.value) : 25;
+      
+      const period = getPeriodByType(periodType, offset, startDay);
+      
+      // Load data only - no rendering yet
+      const [categories, daily, trend, periodSummary] = await Promise.all([
+        getCategoryBreakdown(period, 'expense'),
+        getDailyTotals(period),
+        getBalanceTrend(6, startDay),
+        getPeriodSummary(period)
+      ]);
+      
+      setCategoryData(categories);
+      setDailyData(daily);
+      setTrendData(trend);
+      setSummary(periodSummary);
+    } catch (error) {
+      console.error('Error loading data:', error);
+      setChartError('Gagal memuat data');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const renderCharts = async (
-    categories: CategorySpending[], 
-    daily: DailyTotal[],
-    startDay: number
-  ) => {
-    const { Chart } = await import('chart.js');
-    
-    // Donut Chart
-    if (donutChartRef.current) {
-      if (donutChartInstance.current) {
-        donutChartInstance.current.destroy();
+  const renderCharts = async () => {
+    try {
+      const { Chart } = await import('chart.js');
+      
+      // Donut Chart
+      if (donutChartRef.current && categoryData.length > 0) {
+        // Destroy old instance
+        if (donutChartInstance.current) {
+          donutChartInstance.current.destroy();
+          donutChartInstance.current = null;
+        }
+        
+        const ctx = donutChartRef.current.getContext('2d');
+        if (ctx) {
+          const config = buildDonutChartConfig(categoryData);
+          donutChartInstance.current = new Chart(ctx, config);
+        }
       }
       
-      const ctx = donutChartRef.current.getContext('2d');
-      if (ctx) {
-        donutChartInstance.current = new Chart(ctx, {
-          type: 'doughnut',
-          data: {
-            labels: categories.map(c => c.categoryName),
-            datasets: [{
-              data: categories.map(c => c.amount),
-              backgroundColor: [
-                '#10b981', '#3b82f6', '#f59e0b', '#ef4444', 
-                '#8b5cf6', '#ec4899', '#06b6d4', '#6b7280'
-              ]
-            }]
-          },
-          options: {
-            responsive: true,
-            plugins: {
-              legend: {
-                display: false
-              },
-              tooltip: {
-                callbacks: {
-                  label: (context) => {
-                    const value = context.parsed;
-                    const percentage = categories[context.dataIndex].percentage;
-                    return `Rp ${formatNumber(value)} (${percentage.toFixed(1)}%)`;
-                  }
-                }
-              }
-            }
-          }
-        });
-      }
-    }
-    
-    // Bar Chart
-    if (barChartRef.current) {
-      if (barChartInstance.current) {
-        barChartInstance.current.destroy();
+      // Bar Chart
+      if (barChartRef.current && dailyData.length > 0) {
+        // Destroy old instance
+        if (barChartInstance.current) {
+          barChartInstance.current.destroy();
+          barChartInstance.current = null;
+        }
+        
+        const ctx = barChartRef.current.getContext('2d');
+        if (ctx) {
+          const config = buildBarChartConfig(dailyData);
+          barChartInstance.current = new Chart(ctx, config);
+        }
       }
       
-      const ctx = barChartRef.current.getContext('2d');
-      if (ctx) {
-        barChartInstance.current = new Chart(ctx, {
-          type: 'bar',
-          data: {
-            labels: daily.map(d => {
-              const date = new Date(d.date);
-              return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-            }),
-            datasets: [
-              {
-                label: 'Masuk',
-                data: daily.map(d => d.income),
-                backgroundColor: '#10b981'
-              },
-              {
-                label: 'Keluar',
-                data: daily.map(d => d.expense),
-                backgroundColor: '#ef4444'
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            plugins: {
-              legend: {
-                display: true,
-                position: 'top'
-              },
-              tooltip: {
-                callbacks: {
-                  label: (context) => {
-                    const value = typeof context.parsed.y === 'number' ? context.parsed.y : 0;
-                    return `${context.dataset.label}: Rp ${formatNumber(value)}`;
-                  }
-                }
-              }
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                ticks: {
-                  callback: (value) => `${formatNumber(value as number)}`
-                }
-              }
-            }
-          }
-        });
+      // Line Chart (Trend)
+      if (lineChartRef.current && trendData.length > 0) {
+        // Destroy old instance
+        if (lineChartInstance.current) {
+          lineChartInstance.current.destroy();
+          lineChartInstance.current = null;
+        }
+        
+        const ctx = lineChartRef.current.getContext('2d');
+        if (ctx) {
+          const config = buildLineChartConfig(trendData);
+          lineChartInstance.current = new Chart(ctx, config);
+        }
       }
-    }
-    
-    // Line Chart (Trend)
-    if (lineChartRef.current) {
-      if (lineChartInstance.current) {
-        lineChartInstance.current.destroy();
-      }
-      
-      const trendData = await getBalanceTrend(6, startDay);
-      
-      const ctx = lineChartRef.current.getContext('2d');
-      if (ctx) {
-        lineChartInstance.current = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels: trendData.map(t => t.periodLabel),
-            datasets: [
-              {
-                label: 'Masuk',
-                data: trendData.map(t => t.income),
-                borderColor: '#10b981',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                tension: 0.4
-              },
-              {
-                label: 'Keluar',
-                data: trendData.map(t => t.expense),
-                borderColor: '#ef4444',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                tension: 0.4
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            interaction: {
-              mode: 'index',
-              intersect: false
-            },
-            plugins: {
-              legend: {
-                display: true,
-                position: 'top'
-              },
-              tooltip: {
-                callbacks: {
-                  title: (context) => {
-                    const index = context[0].dataIndex;
-                    const trend = trendData[index];
-                    return trend.periodLabel;
-                  },
-                  afterTitle: (context) => {
-                    const index = context[0].dataIndex;
-                    const trend = trendData[index];
-                    return `Selisih: Rp ${formatNumber(trend.income - trend.expense)}`;
-                  },
-                  label: (context) => {
-                    const value = typeof context.parsed.y === 'number' ? context.parsed.y : 0;
-                    return `${context.dataset.label}: Rp ${formatNumber(value)}`;
-                  }
-                }
-              }
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                ticks: {
-                  callback: (value) => `${formatNumber(value as number)}`
-                }
-              }
-            }
-          }
-        });
-      }
+    } catch (error) {
+      console.error('Error rendering charts:', error);
+      setChartError('Gagal menampilkan grafik');
     }
   };
 
@@ -295,6 +200,14 @@ export function Stats(_props: RouteProps) {
         </div>
         <div class="loading">
           <p>Memuat grafik...</p>
+          {chartError && (
+            <div class="error-message">
+              <p>{chartError}</p>
+              <button class="btn-retry" onClick={loadChartJS}>
+                🔄 Coba Lagi
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -384,10 +297,7 @@ export function Stats(_props: RouteProps) {
                         <span 
                           class="legend-color" 
                           style={{ 
-                            backgroundColor: [
-                              '#10b981', '#3b82f6', '#f59e0b', '#ef4444', 
-                              '#8b5cf6', '#ec4899', '#06b6d4', '#6b7280'
-                            ][index % 8]
+                            backgroundColor: CHART_COLORS[index % CHART_COLORS.length]
                           }}
                         />
                         <span class="legend-emoji">{cat.emoji}</span>
