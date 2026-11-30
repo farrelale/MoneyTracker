@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'preact/hooks';
+import { route } from 'preact-router';
 import { db, Pocket } from '../db/schema';
 import { calculatePocketBalance } from '../utils/balance';
 import { formatNumber } from '../utils/calculator';
+import { getBudgetStatus, BudgetStatus } from '../utils/budget';
+import { getCurrentPeriod } from '../utils/period';
 
 interface RouteProps {
   path?: string;
@@ -11,14 +14,23 @@ interface PocketWithBalance extends Pocket {
   balance: number;
 }
 
+interface BudgetSummaryItem extends BudgetStatus {
+  categoryName: string;
+  emoji: string;
+}
+
 export function Home(_props: RouteProps) {
   const [pockets, setPockets] = useState<PocketWithBalance[]>([]);
   const [totalBalance, setTotalBalance] = useState(0);
   const [loading, setLoading] = useState(true);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [topBudgets, setTopBudgets] = useState<BudgetSummaryItem[]>([]);
+  const [totalBudget, setTotalBudget] = useState(0);
+  const [totalSpending, setTotalSpending] = useState(0);
 
   useEffect(() => {
     loadBalances();
+    loadBudgetSummary();
   }, []);
 
   const loadBalances = async () => {
@@ -40,6 +52,42 @@ export function Home(_props: RouteProps) {
     setPockets(pocketsWithBalance);
     setTotalBalance(total);
     setLoading(false);
+  };
+
+  const loadBudgetSummary = async () => {
+    const periodSetting = await db.settings.get('periodStartDay');
+    const startDay = periodSetting ? parseInt(periodSetting.value) : 25;
+    const period = getCurrentPeriod(startDay);
+    
+    const budgets = await db.budgets.toArray();
+    if (budgets.length === 0) return;
+    
+    const categories = await db.categories.toArray();
+    const categoryMap = new Map(categories.map(c => [c.id!, c]));
+    
+    const budgetData: BudgetSummaryItem[] = [];
+    let sumBudget = 0;
+    let sumSpending = 0;
+    
+    for (const budget of budgets) {
+      const status = await getBudgetStatus(budget.categoryId, period);
+      if (status) {
+        const category = categoryMap.get(budget.categoryId);
+        budgetData.push({
+          ...status,
+          categoryName: category?.name || 'Unknown',
+          emoji: category?.emoji || '📦'
+        });
+        sumBudget += status.budget;
+        sumSpending += status.spending;
+      }
+    }
+    
+    // Sort by percentage descending and take top 3
+    budgetData.sort((a, b) => b.percentage - a.percentage);
+    setTopBudgets(budgetData.slice(0, 3));
+    setTotalBudget(sumBudget);
+    setTotalSpending(sumSpending);
   };
 
   const handlePrevCard = () => {
@@ -134,11 +182,66 @@ export function Home(_props: RouteProps) {
           </div>
         </div>
 
-        {/* Period Summary - akan diisi di fase berikutnya */}
-        <div class="home-section">
-          <h2>Periode Ini</h2>
-          <p class="text-muted">Ringkasan periode akan ditampilkan di versi berikutnya</p>
-        </div>
+        {/* Budget Summary */}
+        {topBudgets.length > 0 && (
+          <div class="home-section">
+            <div class="section-header">
+              <h2>Spending vs Budget</h2>
+              <button class="btn-link" onClick={() => route('/budget')}>
+                Lihat semua
+              </button>
+            </div>
+            
+            <div class="budget-summary-card-home">
+              {/* Total Progress */}
+              <div class="total-budget-progress">
+                <div class="budget-labels">
+                  <span>Total</span>
+                  <span>Rp {formatNumber(totalSpending)} / Rp {formatNumber(totalBudget)}</span>
+                </div>
+                <div class="budget-progress-bar-container">
+                  <div 
+                    class="budget-progress-bar-fill"
+                    style={{
+                      width: `${Math.min((totalSpending / totalBudget) * 100, 100)}%`,
+                      backgroundColor: 
+                        (totalSpending / totalBudget) < 0.7 ? 'var(--color-success)' :
+                        (totalSpending / totalBudget) <= 1 ? 'var(--color-warning)' :
+                        'var(--color-danger)'
+                    }}
+                  />
+                </div>
+              </div>
+              
+              {/* Top 3 Categories */}
+              <div class="top-budgets">
+                {topBudgets.map(budget => (
+                  <div key={budget.categoryId} class="budget-item-mini">
+                    <div class="budget-mini-header">
+                      <span class="emoji">{budget.emoji}</span>
+                      <span class="name">{budget.categoryName}</span>
+                      <span class={`percentage ${budget.color}`}>
+                        {budget.percentage.toFixed(0)}%
+                      </span>
+                    </div>
+                    <div class="budget-progress-bar-container">
+                      <div 
+                        class="budget-progress-bar-fill"
+                        style={{
+                          width: `${Math.min(budget.percentage, 100)}%`,
+                          backgroundColor: 
+                            budget.color === 'green' ? 'var(--color-success)' :
+                            budget.color === 'yellow' ? 'var(--color-warning)' :
+                            'var(--color-danger)'
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
