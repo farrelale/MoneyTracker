@@ -22,6 +22,7 @@ import { PINSetup } from './pages/PINSetup';
 import { PINManage } from './pages/PINManage';
 import { Export } from './pages/Export';
 import { Backup } from './pages/Backup';
+import { Onboarding } from './pages/Onboarding';
 import { BottomNav } from './components/BottomNav';
 import { FloatingAddButton } from './components/FloatingAddButton';
 import { LockScreen } from './components/LockScreen';
@@ -41,9 +42,10 @@ export function App() {
   const [hasPIN, setHasPIN] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   const [lastActiveTime, setLastActiveTime] = useState(Date.now());
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   
   useEffect(() => {
-    checkPINStatus();
+    checkInitialSetup();
     requestPersistentStorage();
   }, []);
   
@@ -72,13 +74,59 @@ export function App() {
     };
   }, [hasPIN, lastActiveTime]);
   
+  async function checkInitialSetup() {
+    // Check if onboarding needed
+    const shouldOnboard = await shouldShowOnboarding();
+    setNeedsOnboarding(shouldOnboard);
+    
+    // Check PIN status
+    await checkPINStatus();
+    
+    setIsInitialized(true);
+  }
+  
+  async function shouldShowOnboarding(): Promise<boolean> {
+    try {
+      // Check if onboarding already done
+      const onboardingDone = await db.settings.get('onboardingDone');
+      if (onboardingDone?.value === 'true') {
+        return false;
+      }
+      
+      // Check if user has existing data (old user)
+      const pockets = await db.pockets.toArray();
+      const userPockets = pockets.filter(p => !p.archivedAt);
+      
+      // Check if there are any transactions
+      const transactions = await db.transactions
+        .filter(tx => !tx.deletedAt)
+        .count();
+      
+      // If user has pockets or transactions, they're an old user - no onboarding
+      if (userPockets.length > 0 || transactions > 0) {
+        // Mark as done so we don't check again
+        await db.settings.put({
+          key: 'onboardingDone',
+          value: 'true',
+          updatedAt: Date.now()
+        });
+        return false;
+      }
+      
+      // New user needs onboarding
+      return true;
+    } catch (error) {
+      console.error('Error checking onboarding status:', error);
+      return false;
+    }
+  }
+  
   async function checkPINStatus() {
     const pinHashSetting = await db.settings.get('pinHash');
     const hasPINEnabled = !!pinHashSetting;
     
     setHasPIN(hasPINEnabled);
     setIsLocked(hasPINEnabled); // Lock screen on app start if PIN is enabled
-    setIsInitialized(true);
   }
   
   const handleUnlock = () => {
@@ -88,6 +136,13 @@ export function App() {
   
   const handleRoute = (e: any) => {
     setCurrentPath(e.url);
+    
+    // Redirect to onboarding if needed and not already there
+    if (needsOnboarding && e.url !== '/onboarding') {
+      setTimeout(() => {
+        hashHistory.push('/onboarding');
+      }, 0);
+    }
   };
   
   if (!isInitialized) {
@@ -110,6 +165,7 @@ export function App() {
         <InstallPrompt />
         <main class="main-content">
           <Router onChange={handleRoute} history={hashHistory}>
+            <Onboarding path="/onboarding" />
             <Home path="/" />
             <Transactions path="/transactions" />
             <AddTransaction path="/transactions/add" />
