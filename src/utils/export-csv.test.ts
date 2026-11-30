@@ -140,7 +140,7 @@ describe('CSV Export', () => {
 
     if (capturedBlob) {
       // Check blob type
-      expect(capturedBlob.type).toContain('text/csv');
+      expect((capturedBlob as Blob).type).toContain('text/csv');
       
       // BOM check is skipped in jsdom as it doesn't handle UTF-8 BOM properly
       // In real browser, BOM will be present

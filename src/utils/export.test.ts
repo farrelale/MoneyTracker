@@ -203,8 +203,8 @@ describe('Export Data Filtering', () => {
       type: 'expense',
       amount: 50000,
       date: '2026-11-27',
-      categoryId: hiddenCategoryId, // Hidden category
-      pocketId: archivedPocketId, // Archived pocket
+      categoryId: Number(hiddenCategoryId), // Hidden category
+      pocketId: Number(archivedPocketId), // Archived pocket
       note: 'Old transaction',
       createdAt: Date.now(),
       updatedAt: Date.now()
