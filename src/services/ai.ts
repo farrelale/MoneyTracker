@@ -16,7 +16,7 @@ export interface AiResponse {
   success: boolean;
   text?: string;
   error?: string;
-  errorType?: 'auth' | 'quota' | 'network' | 'timeout' | 'validation' | 'unknown';
+  errorType?: 'auth' | 'quota' | 'network' | 'timeout' | 'validation' | 'busy' | 'model' | 'unknown';
 }
 
 export interface GeminiModel {
@@ -27,6 +27,71 @@ export interface GeminiModel {
 
 const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 const REQUEST_TIMEOUT = 30000; // 30 detik
+const RETRY_DELAYS = [1000, 2500]; // jeda coba ulang saat server sibuk (5xx)
+
+/**
+ * Model khusus (suara, gambar, video, embedding, live) tidak bisa dipakai
+ * untuk ringkasan teks atau chat. Contoh: "*-flash-lite-tts" menolak chat.
+ */
+const NON_TEXT_MODEL_PATTERN = /(tts|audio|image|imagen|veo|embed|live|aqa|robotics|computer-use|lyria)/i;
+
+export function isTextChatModel(name: string): boolean {
+  return !NON_TEXT_MODEL_PATTERN.test(name);
+}
+
+/**
+ * Body request Gemini: SATU giliran user. Instruksi sistem digabung ke teks,
+ * karena sebagian model menolak percakapan banyak giliran
+ * ("Multiturn chat is not enabled for this model").
+ */
+export function buildGeminiRequestBody(prompt: string, context: any, systemPrompt?: string) {
+  let text = prompt;
+  if (context && Object.keys(context).length > 0) {
+    text += '\n\nData:\n' + JSON.stringify(context, null, 2);
+  }
+  if (systemPrompt) {
+    text = systemPrompt + '\n\n---\n\n' + text;
+  }
+  return {
+    contents: [{ role: 'user', parts: [{ text }] }],
+    generationConfig: { maxOutputTokens: 500, temperature: 0.7 }
+  };
+}
+
+/** Ubah status HTTP gagal jadi pesan Indonesia yang jelas. */
+export function mapAiHttpError(status: number, errorText: string): AiResponse {
+  if (status === 401 || status === 403) {
+    return { success: false, error: 'Kunci API tidak valid atau tidak punya izin', errorType: 'auth' };
+  }
+  if (status === 429) {
+    return { success: false, error: 'Kuota API habis. Coba lagi nanti', errorType: 'quota' };
+  }
+  if (status === 404) {
+    return { success: false, error: 'Model tidak ditemukan atau tidak bisa dipakai. Pilih model lain di Pengaturan > AI', errorType: 'model' };
+  }
+  if (status === 400 && /multiturn|not supported|not enabled|modalit/i.test(errorText)) {
+    return { success: false, error: 'Model ini tidak bisa dipakai untuk ringkasan teks. Pilih model lain di Pengaturan > AI', errorType: 'model' };
+  }
+  if (status >= 500) {
+    return { success: false, error: 'Server AI sedang sibuk. Coba lagi sebentar lagi, atau pilih model lain', errorType: 'busy' };
+  }
+  return { success: false, error: `Error ${status}: ${errorText.slice(0, 300)}`, errorType: 'unknown' };
+}
+
+/** fetch yang mencoba ulang (maks 2x) bila server sibuk (500/502/503/504). */
+export async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  delays: number[] = RETRY_DELAYS
+): Promise<Response> {
+  let response = await fetch(url, init);
+  for (const delay of delays) {
+    if (![500, 502, 503, 504].includes(response.status)) break;
+    await new Promise(r => setTimeout(r, delay));
+    response = await fetch(url, init);
+  }
+  return response;
+}
 
 /**
  * Load AI configuration dari database
@@ -112,7 +177,8 @@ export async function fetchGeminiModels(apiKey: string): Promise<GeminiModel[]> 
     return models
       .filter((m: any) => 
         m.supportedGenerationMethods && 
-        m.supportedGenerationMethods.includes('generateContent')
+        m.supportedGenerationMethods.includes('generateContent') &&
+        isTextChatModel(m.name)
       )
       .map((m: any) => ({
         name: m.name.replace('models/', ''),
@@ -341,35 +407,19 @@ async function callGemini(
   context: any,
   systemPrompt?: string
 ): Promise<AiResponse> {
+  if (!isTextChatModel(model)) {
+    return {
+      success: false,
+      error: 'Model ini khusus suara/gambar, bukan teks. Pilih model lain di Pengaturan > AI',
+      errorType: 'model'
+    };
+  }
+
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
   try {
-    const contents: any[] = [];
-    
-    if (systemPrompt) {
-      contents.push({
-        role: 'user',
-        parts: [{ text: systemPrompt }]
-      });
-      contents.push({
-        role: 'model',
-        parts: [{ text: 'Mengerti, saya siap membantu!' }]
-      });
-    }
-
-    // Gabungkan context dengan prompt
-    let fullPrompt = prompt;
-    if (Object.keys(context).length > 0) {
-      fullPrompt += '\n\nData:\n' + JSON.stringify(context, null, 2);
-    }
-
-    contents.push({
-      role: 'user',
-      parts: [{ text: fullPrompt }]
-    });
-
-    const response = await fetch(
+    const response = await fetchWithRetry(
       `${GEMINI_API_BASE}/models/${model}:generateContent`,
       {
         method: 'POST',
@@ -377,13 +427,7 @@ async function callGemini(
           'Content-Type': 'application/json',
           'x-goog-api-key': apiKey
         },
-        body: JSON.stringify({
-          contents,
-          generationConfig: {
-            maxOutputTokens: 500,
-            temperature: 0.7
-          }
-        }),
+        body: JSON.stringify(buildGeminiRequestBody(prompt, context, systemPrompt)),
         signal: controller.signal
       }
     );
@@ -392,28 +436,8 @@ async function callGemini(
 
     if (!response.ok) {
       const errorText = await response.text();
-      
-      if (response.status === 401 || response.status === 403) {
-        return {
-          success: false,
-          error: 'Kunci API tidak valid atau tidak memiliki izin',
-          errorType: 'auth'
-        };
-      }
-      
-      if (response.status === 429) {
-        return {
-          success: false,
-          error: 'Kuota API habis. Coba lagi nanti',
-          errorType: 'quota'
-        };
-      }
+      return mapAiHttpError(response.status, errorText);
 
-      return {
-        success: false,
-        error: `Error ${response.status}: ${errorText}`,
-        errorType: 'unknown'
-      };
     }
 
     const data = await response.json();
@@ -498,7 +522,7 @@ async function callCustomOpenAI(
       content: fullPrompt
     });
 
-    const response = await fetch(`${cleanBaseUrl}/chat/completions`, {
+    const response = await fetchWithRetry(`${cleanBaseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -517,28 +541,8 @@ async function callCustomOpenAI(
 
     if (!response.ok) {
       const errorText = await response.text();
-      
-      if (response.status === 401 || response.status === 403) {
-        return {
-          success: false,
-          error: 'Kunci API tidak valid atau tidak memiliki izin',
-          errorType: 'auth'
-        };
-      }
-      
-      if (response.status === 429) {
-        return {
-          success: false,
-          error: 'Kuota API habis. Coba lagi nanti',
-          errorType: 'quota'
-        };
-      }
+      return mapAiHttpError(response.status, errorText);
 
-      return {
-        success: false,
-        error: `Error ${response.status}: ${errorText}`,
-        errorType: 'unknown'
-      };
     }
 
     const data = await response.json();
