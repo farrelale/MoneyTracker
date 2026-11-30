@@ -121,6 +121,41 @@ export function Pockets(_props: RouteProps) {
     route(`/pockets/${pocketId}`);
   };
 
+  const handleUnarchive = async (pocket: PocketWithBalance, e: Event) => {
+    e.stopPropagation(); // Jangan trigger click pocket
+    
+    // Validasi: cek apakah nama bentrok dengan pocket aktif lain
+    const activePockets = await db.pockets.filter(p => !p.archivedAt).toArray();
+    const nameConflict = activePockets.find(p => 
+      p.name.toLowerCase() === pocket.name.toLowerCase() && p.id !== pocket.id
+    );
+    
+    if (nameConflict) {
+      const newName = prompt(
+        `Nama "${pocket.name}" sudah digunakan oleh pocket aktif lain.\n\nSilakan masukkan nama baru untuk pocket ini:`,
+        pocket.name + ' (pulih)'
+      );
+      
+      if (!newName || newName.trim() === '') {
+        return; // User cancel
+      }
+      
+      // Update nama dan unarchive sekaligus
+      await db.pockets.update(pocket.id!, { 
+        name: newName.trim(),
+        archivedAt: undefined 
+      });
+      
+      await loadPockets();
+      alert(`Pocket berhasil dipulihkan dengan nama "${newName.trim()}"`);
+    } else {
+      // Tidak ada konflik, langsung unarchive
+      await db.pockets.update(pocket.id!, { archivedAt: undefined });
+      await loadPockets();
+      alert(`Pocket "${pocket.name}" berhasil dipulihkan`);
+    }
+  };
+
   if (loading) {
     return (
       <div class="page">
@@ -210,8 +245,19 @@ export function Pockets(_props: RouteProps) {
                         )}
                       </div>
                     </div>
-                    <div class={`pocket-balance ${pocket.balance < 0 ? 'negative' : 'positive'}`}>
-                      Rp {formatNumber(pocket.balance)}
+                    <div class="pocket-item-right">
+                      <div class={`pocket-balance ${pocket.balance < 0 ? 'negative' : 'positive'}`}>
+                        Rp {formatNumber(pocket.balance)}
+                      </div>
+                      {pocket.archivedAt && (
+                        <button 
+                          class="btn-secondary btn-sm"
+                          onClick={(e) => handleUnarchive(pocket, e)}
+                          title="Keluarkan dari arsip"
+                        >
+                          📤 Pulihkan
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}

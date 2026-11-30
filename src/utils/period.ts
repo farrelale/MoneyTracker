@@ -191,3 +191,30 @@ export function formatPeriodLabel(period: Period, type: 'week' | 'month' | 'year
   // year
   return period.start.split('-')[0];
 }
+
+/**
+ * Format label periode dengan tahun lengkap untuk tampilan Home
+ */
+export function formatPeriodLabelFull(start: string, end: string): string {
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  
+  const startDay = startDate.getDate();
+  const endDay = endDate.getDate();
+  const startMonth = startDate.toLocaleDateString('id-ID', { month: 'short' });
+  const endMonth = endDate.toLocaleDateString('id-ID', { month: 'short' });
+  const startYear = startDate.getFullYear();
+  const endYear = endDate.getFullYear();
+  
+  // Jika tahun sama
+  if (startYear === endYear) {
+    if (startMonth === endMonth) {
+      return `Periode ${startDay} - ${endDay} ${startMonth} ${startYear}`;
+    } else {
+      return `Periode ${startDay} ${startMonth} - ${endDay} ${endMonth} ${startYear}`;
+    }
+  } else {
+    // Tahun berbeda
+    return `Periode ${startDay} ${startMonth} ${startYear} - ${endDay} ${endMonth} ${endYear}`;
+  }
+}

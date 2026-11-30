@@ -46,19 +46,51 @@ export function Categories(_props: RouteProps) {
   };
 
   const handleToggleHidden = async (category: Category) => {
+    // Cek minimal 1 kategori aktif per jenis
+    const activeCategories = categories.filter(c => !c.hiddenAt && c.type === category.type);
+    
+    if (!category.hiddenAt && activeCategories.length <= 1) {
+      alert('Harus ada minimal 1 kategori aktif untuk transaksi. Tidak bisa menyembunyikan kategori terakhir.');
+      return;
+    }
+    
     if (category.hiddenAt) {
       // Tampilkan kembali
       await db.categories.update(category.id!, { hiddenAt: undefined });
     } else {
-      // Sembunyikan
+      // Sembunyikan (soft-delete)
       await db.categories.update(category.id!, { hiddenAt: Date.now() });
     }
     await loadCategories();
   };
 
+  const handleRestoreAllDefaults = async () => {
+    const confirmed = confirm('Pulihkan semua kategori bawaan yang disembunyikan?');
+    if (!confirmed) return;
+    
+    // Ambil semua kategori bawaan yang disembunyikan
+    const hiddenDefaults = await db.categories
+      .where('isDefault')
+      .equals(1)
+      .and(c => c.hiddenAt !== undefined)
+      .toArray();
+    
+    // Pulihkan semuanya
+    for (const cat of hiddenDefaults) {
+      await db.categories.update(cat.id!, { hiddenAt: undefined });
+    }
+    
+    await loadCategories();
+    alert(`${hiddenDefaults.length} kategori bawaan berhasil dipulihkan`);
+  };
+
   const handleDeleteCustom = async (category: Category) => {
-    if (category.isDefault) {
-      alert('Kategori bawaan tidak bisa dihapus permanen, hanya disembunyikan');
+    // Kategori bawaan sekarang bisa dihapus (soft-delete) seperti kategori custom
+    
+    // Cek minimal 1 kategori aktif
+    const activeCategories = categories.filter(c => !c.hiddenAt && c.type === category.type);
+    if (activeCategories.length <= 1) {
+      alert('Harus ada minimal 1 kategori aktif untuk transaksi. Tidak bisa menghapus kategori terakhir.');
       return;
     }
     
@@ -68,20 +100,22 @@ export function Categories(_props: RouteProps) {
       .equals(category.id!)
       .count();
     
+    const categoryType = category.isDefault ? 'bawaan' : 'custom';
+    
     const confirmed = confirm(
       txCount > 0
-        ? `Kategori "${category.name}" digunakan oleh ${txCount} transaksi.\n\n` +
+        ? `Kategori ${categoryType} "${category.name}" digunakan oleh ${txCount} transaksi.\n\n` +
           `Kategori akan disembunyikan (soft-delete). Transaksi lama tetap menampilkan nama dan emoji lama.\n\n` +
           `Lanjutkan?`
-        : `Yakin menghapus kategori "${category.name}"?`
+        : `Yakin menghapus kategori ${categoryType} "${category.name}"?`
     );
     
     if (confirmed) {
-      if (txCount > 0) {
-        // Soft-delete
+      if (txCount > 0 || category.isDefault) {
+        // Soft-delete untuk kategori yang punya transaksi atau kategori bawaan
         await db.categories.update(category.id!, { hiddenAt: Date.now() });
       } else {
-        // Hard-delete jika tidak ada transaksi
+        // Hard-delete hanya untuk kategori custom tanpa transaksi
         await db.categories.delete(category.id!);
       }
       await loadCategories();
@@ -132,6 +166,15 @@ export function Categories(_props: RouteProps) {
           </button>
         </div>
 
+        {/* Tombol Pulihkan Kategori Bawaan */}
+        {hiddenCategories.some(c => c.isDefault) && (
+          <div class="restore-defaults-section">
+            <button class="btn-secondary btn-sm" onClick={handleRestoreAllDefaults}>
+              🔄 Pulihkan Kategori Bawaan
+            </button>
+          </div>
+        )}
+
         {/* Kategori Visible */}
         <div class="category-section">
           <h3>Kategori Aktif</h3>
@@ -163,15 +206,13 @@ export function Categories(_props: RouteProps) {
                     >
                       👁️‍🗨️
                     </button>
-                    {!category.isDefault && (
-                      <button 
-                        class="btn-icon btn-danger"
-                        onClick={() => handleDeleteCustom(category)}
-                        title="Hapus"
-                      >
-                        🗑️
-                      </button>
-                    )}
+                    <button 
+                      class="btn-icon btn-danger"
+                      onClick={() => handleDeleteCustom(category)}
+                      title="Hapus"
+                    >
+                      🗑️
+                    </button>
                   </div>
                 </div>
               ))}

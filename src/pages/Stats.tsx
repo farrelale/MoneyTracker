@@ -5,14 +5,16 @@ import {
   getPeriodByType, 
   getCategoryBreakdown, 
   getDailyTotals, 
+  getBucketedTotals,
   getBalanceTrend,
   getPeriodSummary,
   CategorySpending,
   DailyTotal,
+  BucketedTotal,
   TrendPoint
 } from '../utils/stats';
 import { formatNumber } from '../utils/calculator';
-import { buildDonutChartConfig, buildBarChartConfig, buildLineChartConfig, CHART_COLORS } from '../utils/chartConfig';
+import { buildDonutChartConfig, buildBucketedBarChartConfig, buildLineChartConfig, CHART_COLORS } from '../utils/chartConfig';
 import type { Chart as ChartType } from 'chart.js';
 
 interface RouteProps {
@@ -24,11 +26,12 @@ export function Stats(_props: RouteProps) {
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(true);
   const [categoryData, setCategoryData] = useState<CategorySpending[]>([]);
-  const [dailyData, setDailyData] = useState<DailyTotal[]>([]);
+  const [bucketedData, setBucketedData] = useState<BucketedTotal[]>([]);
   const [trendData, setTrendData] = useState<TrendPoint[]>([]);
   const [summary, setSummary] = useState({ income: 0, expense: 0, net: 0 });
   const [chartLoaded, setChartLoaded] = useState(false);
   const [chartError, setChartError] = useState<string | null>(null);
+  const [periodStartDay, setPeriodStartDay] = useState(25);
   
   const donutChartRef = useRef<HTMLCanvasElement>(null);
   const barChartRef = useRef<HTMLCanvasElement>(null);
@@ -55,7 +58,7 @@ export function Stats(_props: RouteProps) {
     if (!loading && chartLoaded && categoryData.length >= 0) {
       renderCharts();
     }
-  }, [loading, chartLoaded, categoryData, dailyData, trendData]);
+  }, [loading, chartLoaded, categoryData, bucketedData, trendData]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -85,19 +88,20 @@ export function Stats(_props: RouteProps) {
     try {
       const periodSetting = await db.settings.get('periodStartDay');
       const startDay = periodSetting ? parseInt(periodSetting.value) : 25;
+      setPeriodStartDay(startDay);
       
       const period = getPeriodByType(periodType, offset, startDay);
       
       // Load data only - no rendering yet
-      const [categories, daily, trend, periodSummary] = await Promise.all([
+      const [categories, bucketed, trend, periodSummary] = await Promise.all([
         getCategoryBreakdown(period, 'expense'),
-        getDailyTotals(period),
+        getBucketedTotals(period, periodType, startDay),
         getBalanceTrend(6, startDay),
         getPeriodSummary(period)
       ]);
       
       setCategoryData(categories);
-      setDailyData(daily);
+      setBucketedData(bucketed);
       setTrendData(trend);
       setSummary(periodSummary);
     } catch (error) {
@@ -128,7 +132,7 @@ export function Stats(_props: RouteProps) {
       }
       
       // Bar Chart
-      if (barChartRef.current && dailyData.length > 0) {
+      if (barChartRef.current && bucketedData.length > 0) {
         // Destroy old instance
         if (barChartInstance.current) {
           barChartInstance.current.destroy();
@@ -137,7 +141,32 @@ export function Stats(_props: RouteProps) {
         
         const ctx = barChartRef.current.getContext('2d');
         if (ctx) {
-          const config = buildBarChartConfig(dailyData);
+          // Handler untuk klik batang di tahun
+          const handleBarClick = periodType === 'year' ? (barIndex: number) => {
+            // Pindah ke tampilan bulan untuk bulan yang diklik
+            const clickedBucket = bucketedData[barIndex];
+            if (clickedBucket && clickedBucket.barIndex !== undefined) {
+              setPeriodType('month');
+              // offset negatif: semakin ke belakang
+              // barIndex 0 = bulan pertama tahun = 11 bulan lalu dari sekarang jika di tahun berjalan
+              // Hitung offset dari tahun dan bulan yang diklik
+              const yearStart = new Date(getPeriodByType('year', offset, periodStartDay).start).getFullYear();
+              const monthOffset = clickedBucket.barIndex;
+              
+              // Hitung offset bulan relatif ke bulan sekarang
+              const now = new Date();
+              const currentYear = now.getFullYear();
+              const currentMonth = now.getMonth();
+              
+              const targetYear = yearStart;
+              const targetMonth = monthOffset; // 0-11
+              
+              const monthsDiff = (currentYear - targetYear) * 12 + (currentMonth - targetMonth);
+              setOffset(-monthsDiff);
+            }
+          } : undefined;
+          
+          const config = buildBucketedBarChartConfig(bucketedData, handleBarClick);
           barChartInstance.current = new Chart(ctx, config);
         }
       }
@@ -313,10 +342,18 @@ export function Stats(_props: RouteProps) {
 
             {/* Bar Chart */}
             <div class="chart-section">
-              <h2>Masuk vs Keluar per Hari</h2>
+              <h2>Masuk vs Keluar per {
+                periodType === 'day' ? 'Hari' :
+                periodType === 'week' ? 'Hari' :
+                periodType === 'month' ? 'Hari' :
+                'Bulan'
+              }</h2>
               <div class="chart-container">
                 <canvas ref={barChartRef}></canvas>
               </div>
+              {periodType === 'year' && (
+                <p class="chart-hint">Ketuk batang untuk lihat detail bulan</p>
+              )}
             </div>
 
             {/* Line Chart */}

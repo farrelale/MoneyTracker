@@ -422,6 +422,42 @@ export function PocketDetail(props: RouteProps) {
     }
   };
 
+  const handleUnarchive = async () => {
+    if (!pocket) return;
+    
+    // Validasi: cek apakah nama bentrok dengan pocket aktif lain
+    const activePockets = await db.pockets.filter(p => !p.archivedAt).toArray();
+    const nameConflict = activePockets.find(p => 
+      p.name.toLowerCase() === pocket.name.toLowerCase() && p.id !== pocketId
+    );
+    
+    if (nameConflict) {
+      const newName = prompt(
+        `Nama "${pocket.name}" sudah digunakan oleh pocket aktif lain.\n\nSilakan masukkan nama baru untuk pocket ini:`,
+        pocket.name + ' (pulih)'
+      );
+      
+      if (!newName || newName.trim() === '') {
+        return; // User cancel
+      }
+      
+      // Update nama dan unarchive sekaligus
+      await db.pockets.update(pocketId, { 
+        name: newName.trim(),
+        archivedAt: undefined 
+      });
+      
+      // Reload pocket data
+      await loadInitialData();
+      alert(`Pocket berhasil dipulihkan dengan nama "${newName.trim()}"`);
+    } else {
+      // Tidak ada konflik, langsung unarchive
+      await db.pockets.update(pocketId, { archivedAt: undefined });
+      await loadInitialData();
+      alert(`Pocket "${pocket.name}" berhasil dipulihkan`);
+    }
+  };
+
   const handleAddTransaction = () => {
     sessionStorage.setItem('defaultPocketId', pocketId.toString());
     route('/transactions/add');
@@ -468,11 +504,22 @@ export function PocketDetail(props: RouteProps) {
         <h1>{pocket.name}</h1>
         <div class="header-actions">
           <button class="btn-icon" onClick={handleEdit} title="Edit">✏️</button>
-          <button class="btn-icon" onClick={handleArchive} title="Arsip">📦</button>
+          {pocket.archivedAt ? (
+            <button class="btn-icon" onClick={handleUnarchive} title="Keluarkan dari Arsip">📤</button>
+          ) : (
+            <button class="btn-icon" onClick={handleArchive} title="Arsip">📦</button>
+          )}
         </div>
       </div>
 
       <div class="page-content">
+        {/* Label Diarsipkan */}
+        {pocket.archivedAt && (
+          <div class="archived-label">
+            📦 Pocket ini diarsipkan
+          </div>
+        )}
+        
         {/* Info Pocket */}
         <div class="card">
           <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.5rem;">

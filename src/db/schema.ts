@@ -71,7 +71,7 @@ class MoniKuDB extends Dexie {
     this.version(1).stores({
       transactions: '++id, date, type, categoryId, pocketId, fromPocketId, toPocketId, deletedAt',
       pockets: '++id, name, archivedAt',
-      categories: '++id, type, hiddenAt',
+      categories: '++id, type, hiddenAt, [isDefault+type+name]',
       budgets: '++id, categoryId',
       settings: 'key',
       photos: '++id'

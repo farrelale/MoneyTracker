@@ -15,6 +15,13 @@ export interface DailyTotal {
   expense: number;
 }
 
+export interface BucketedTotal {
+  label: string; // Label untuk tampilan (Sen, Sel, ..., Jan, Feb, dst)
+  income: number;
+  expense: number;
+  barIndex?: number; // Index untuk mapping klik batang ke bulan (hanya untuk year)
+}
+
 export interface TrendPoint {
   periodLabel: string; // 'Nov 2026'
   endDate: string; // '2026-11-27'
@@ -142,6 +149,160 @@ export async function getDailyTotals(period: Period): Promise<DailyTotal[]> {
   }
   
   return result;
+}
+
+/**
+ * Agregasi total masuk/keluar per bucket sesuai jenis periode
+ * - Hari: 1 kelompok (total hari)
+ * - Minggu: 7 batang per hari (Sen-Min)
+ * - Bulan: per hari (~30 batang)
+ * - Tahun: 12 batang per bulan MoniKu (mengikuti periodStartDay)
+ */
+export async function getBucketedTotals(
+  period: Period,
+  periodType: PeriodType,
+  startDay: number
+): Promise<BucketedTotal[]> {
+  const today = new Date().toISOString().split('T')[0];
+  
+  const transactions = await db.transactions
+    .where('date')
+    .between(period.start, period.end, true, true)
+    .and(tx => 
+      tx.deletedAt === undefined &&
+      tx.date <= today &&
+      tx.type !== 'transfer' // exclude transfer
+    )
+    .toArray();
+  
+  if (periodType === 'day') {
+    // 1 kelompok: total hari ini
+    let income = 0;
+    let expense = 0;
+    
+    transactions.forEach(tx => {
+      if (tx.type === 'income') income += tx.amount;
+      else if (tx.type === 'expense') expense += tx.amount;
+    });
+    
+    return [{
+      label: 'Hari Ini',
+      income,
+      expense
+    }];
+  }
+  
+  if (periodType === 'week') {
+    // 7 batang: Sen-Min
+    const dayLabels = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+    const dayMap = new Map<number, { income: number; expense: number }>();
+    
+    transactions.forEach(tx => {
+      const txDate = new Date(tx.date);
+      const dayOfWeek = txDate.getDay();
+      const current = dayMap.get(dayOfWeek) || { income: 0, expense: 0 };
+      
+      if (tx.type === 'income') current.income += tx.amount;
+      else if (tx.type === 'expense') current.expense += tx.amount;
+      
+      dayMap.set(dayOfWeek, current);
+    });
+    
+    // Buat 7 batang: Senin (1) sampai Minggu (0)
+    const result: BucketedTotal[] = [];
+    for (let i = 1; i <= 7; i++) {
+      const dayIndex = i % 7;
+      const data = dayMap.get(dayIndex) || { income: 0, expense: 0 };
+      result.push({
+        label: dayLabels[dayIndex],
+        income: data.income,
+        expense: data.expense
+      });
+    }
+    
+    return result;
+  }
+  
+  if (periodType === 'month') {
+    // Per hari (~30 batang)
+    // Gunakan getDailyTotals yang sudah ada
+    const dailyTotals = await getDailyTotals(period);
+    
+    // Konversi ke BucketedTotal dengan label tanggal
+    return dailyTotals.map(dt => {
+      const date = new Date(dt.date);
+      const day = date.getDate();
+      
+      return {
+        label: day.toString(),
+        income: dt.income,
+        expense: dt.expense
+      };
+    });
+  }
+  
+  if (periodType === 'year') {
+    // 12 batang: per bulan MoniKu (ikut startDay)
+    const yearStart = new Date(period.start).getFullYear();
+    const monthLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    
+    // Hitung 12 periode bulan MoniKu
+    const monthPeriods: Period[] = [];
+    
+    // Tentukan bulan mulai periode tahun (dari startDay tahun ini)
+    let currentDate = new Date(yearStart, 0, startDay);
+    if (currentDate.getDate() !== startDay) {
+      // Handle tanggal invalid
+      currentDate = new Date(yearStart, 1, 0);
+    }
+    
+    for (let i = 0; i < 12; i++) {
+      const periodStart = new Date(currentDate);
+      
+      const periodEnd = new Date(periodStart);
+      periodEnd.setMonth(periodEnd.getMonth() + 1);
+      periodEnd.setDate(periodEnd.getDate() - 1);
+      
+      monthPeriods.push({
+        start: periodStart.toISOString().split('T')[0],
+        end: periodEnd.toISOString().split('T')[0]
+      });
+      
+      currentDate.setMonth(currentDate.getMonth() + 1);
+    }
+    
+    // Hitung total per bulan
+    const result: BucketedTotal[] = [];
+    
+    for (let i = 0; i < 12; i++) {
+      const monthPeriod = monthPeriods[i];
+      const monthTransactions = transactions.filter(tx => 
+        tx.date >= monthPeriod.start && tx.date <= monthPeriod.end
+      );
+      
+      let income = 0;
+      let expense = 0;
+      
+      monthTransactions.forEach(tx => {
+        if (tx.type === 'income') income += tx.amount;
+        else if (tx.type === 'expense') expense += tx.amount;
+      });
+      
+      // Ambil bulan dari periodStart untuk label
+      const monthIndex = new Date(monthPeriod.start).getMonth();
+      
+      result.push({
+        label: monthLabels[monthIndex],
+        income,
+        expense,
+        barIndex: i // Untuk mapping klik batang ke offset bulan
+      });
+    }
+    
+    return result;
+  }
+  
+  return [];
 }
 
 /**
