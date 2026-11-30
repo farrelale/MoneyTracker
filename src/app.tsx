@@ -17,6 +17,8 @@ import { Settings } from './pages/Settings';
 import { AppSettings } from './pages/AppSettings';
 import { PINSetup } from './pages/PINSetup';
 import { PINManage } from './pages/PINManage';
+import { Export } from './pages/Export';
+import { Backup } from './pages/Backup';
 import { BottomNav } from './components/BottomNav';
 import { FloatingAddButton } from './components/FloatingAddButton';
 import { LockScreen } from './components/LockScreen';
@@ -114,6 +116,8 @@ export function App() {
           <AppSettings path="/app-settings" />
           <PINSetup path="/pin-setup" />
           <PINManage path="/pin-manage" />
+          <Export path="/export" />
+          <Backup path="/backup" />
         </Router>
       </main>
       <FloatingAddButton currentPath={currentPath} />

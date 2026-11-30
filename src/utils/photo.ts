@@ -207,3 +207,8 @@ export async function checkStorageQuota(): Promise<{
     shouldWarn: percentage > 80
   };
 }
+
+/**
+ * Alias untuk checkStorageQuota (backward compatibility)
+ */
+export const getStorageInfo = checkStorageQuota;

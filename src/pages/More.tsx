@@ -54,14 +54,12 @@ export function More(_props: RouteProps) {
     {
       icon: '📤',
       label: 'Export',
-      path: '/export',
-      badge: 'Soon'
+      path: '/export'
     },
     {
       icon: '💾',
       label: 'Backup & Restore',
-      path: '/backup',
-      badge: 'Soon'
+      path: '/backup'
     },
     {
       icon: '⚙️',
@@ -83,7 +81,6 @@ export function More(_props: RouteProps) {
               key={item.path}
               class="menu-item"
               onClick={() => route(item.path)}
-              disabled={item.badge === 'Soon'}
             >
               <div class="menu-item-left">
                 <span class="menu-icon">{item.icon}</span>

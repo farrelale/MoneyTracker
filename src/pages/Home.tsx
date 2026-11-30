@@ -5,6 +5,7 @@ import { calculatePocketBalance } from '../utils/balance';
 import { formatNumber } from '../utils/calculator';
 import { getBudgetStatus, BudgetStatus } from '../utils/budget';
 import { getCurrentPeriod } from '../utils/period';
+import { BackupReminder } from '../components/BackupReminder';
 
 interface RouteProps {
   path?: string;
@@ -124,6 +125,9 @@ export function Home(_props: RouteProps) {
       </div>
       
       <div class="page-content">
+        {/* Backup Reminder */}
+        <BackupReminder />
+        
         {/* Balance Card Slider */}
         <div class="balance-card-container">
           <button 
