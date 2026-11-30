@@ -20,6 +20,17 @@ interface BudgetSummaryItem extends BudgetStatus {
   emoji: string;
 }
 
+interface RecentTransactionDisplay {
+  id: number;
+  emoji: string;
+  title: string;
+  pocketInfo: string;
+  amount: number;
+  amountClass: 'positive' | 'negative' | 'neutral';
+  amountPrefix: string;
+  isTransfer: boolean;
+}
+
 export function Home(_props: RouteProps) {
   const [pockets, setPockets] = useState<PocketWithBalance[]>([]);
   const [totalBalance, setTotalBalance] = useState(0);
@@ -28,10 +39,12 @@ export function Home(_props: RouteProps) {
   const [topBudgets, setTopBudgets] = useState<BudgetSummaryItem[]>([]);
   const [totalBudget, setTotalBudget] = useState(0);
   const [totalSpending, setTotalSpending] = useState(0);
+  const [recentTransactions, setRecentTransactions] = useState<RecentTransactionDisplay[]>([]);
 
   useEffect(() => {
     loadBalances();
     loadBudgetSummary();
+    loadRecentTransactions();
   }, []);
 
   const loadBalances = async () => {
@@ -89,6 +102,78 @@ export function Home(_props: RouteProps) {
     setTopBudgets(budgetData.slice(0, 3));
     setTotalBudget(sumBudget);
     setTotalSpending(sumSpending);
+  };
+
+  const loadRecentTransactions = async () => {
+    // Ambil 5 transaksi terakhir yang tidak dihapus
+    const txs = await db.transactions
+      .filter(tx => !tx.deletedAt)
+      .reverse()
+      .limit(5)
+      .toArray();
+    
+    if (txs.length === 0) {
+      setRecentTransactions([]);
+      return;
+    }
+    
+    // Load data terkait (kategori, pocket)
+    const categories = await db.categories.toArray();
+    const pocketsData = await db.pockets.toArray();
+    const categoryMap = new Map(categories.map(c => [c.id!, c]));
+    const pocketMap = new Map(pocketsData.map(p => [p.id!, p]));
+    
+    const displays: RecentTransactionDisplay[] = [];
+    
+    for (const tx of txs) {
+      let emoji = '';
+      let title = '';
+      let pocketInfo = '';
+      let amountClass: 'positive' | 'negative' | 'neutral' = 'neutral';
+      let amountPrefix = '';
+      let isTransfer = false;
+      
+      if (tx.type === 'transfer') {
+        isTransfer = true;
+        emoji = '🔁';
+        const fromPocket = tx.fromPocketId ? pocketMap.get(tx.fromPocketId) : null;
+        const toPocket = tx.toPocketId ? pocketMap.get(tx.toPocketId) : null;
+        title = tx.note || 'Transfer';
+        pocketInfo = `${fromPocket?.name || '?'} → ${toPocket?.name || '?'}`;
+        amountClass = 'neutral';
+        amountPrefix = '';
+      } else {
+        const category = categoryMap.get(tx.categoryId);
+        emoji = category?.emoji || '📦';
+        title = category?.name || 'Kategori Dihapus';
+        if (tx.note) {
+          title = `${title} - ${tx.note}`;
+        }
+        const pocket = tx.pocketId ? pocketMap.get(tx.pocketId) : null;
+        pocketInfo = pocket?.name || 'Pocket Dihapus';
+        
+        if (tx.type === 'income') {
+          amountClass = 'positive';
+          amountPrefix = '+';
+        } else {
+          amountClass = 'negative';
+          amountPrefix = '-';
+        }
+      }
+      
+      displays.push({
+        id: tx.id!,
+        emoji,
+        title,
+        pocketInfo,
+        amount: tx.amount,
+        amountClass,
+        amountPrefix,
+        isTransfer
+      });
+    }
+    
+    setRecentTransactions(displays);
   };
 
   const handlePrevCard = () => {
@@ -262,6 +347,41 @@ export function Home(_props: RouteProps) {
             </div>
           </div>
         )}
+        
+        {/* Recent Transactions */}
+        <div class="home-section">
+          <div class="section-header">
+            <h2>Transaksi Terakhir</h2>
+            <button class="btn-link" onClick={() => route('/transactions')}>
+              Lihat semua
+            </button>
+          </div>
+          
+          {recentTransactions.length === 0 ? (
+            <p class="text-muted">Belum ada transaksi</p>
+          ) : (
+            <div class="recent-transactions-list">
+              {recentTransactions.map(tx => (
+                <div 
+                  key={tx.id} 
+                  class="recent-transaction-item"
+                  onClick={() => route(`/transactions/edit/${tx.id}`)}
+                >
+                  <div class="transaction-left">
+                    <span class="transaction-emoji">{tx.emoji}</span>
+                    <div class="transaction-info">
+                      <div class="transaction-title">{tx.title}</div>
+                      <div class="transaction-pocket-info">{tx.pocketInfo}</div>
+                    </div>
+                  </div>
+                  <div class={`transaction-amount ${tx.amountClass}`}>
+                    {tx.amountPrefix}Rp {formatNumber(tx.amount)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

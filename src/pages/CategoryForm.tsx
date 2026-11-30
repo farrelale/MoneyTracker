@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'preact/hooks';
 import { route } from 'preact-router';
 import { db, Category } from '../db/schema';
+import { validateAndExtractEmoji } from '../utils/emoji';
 
 interface RouteProps {
   path?: string;
@@ -17,6 +18,8 @@ export function CategoryForm(props: RouteProps) {
   
   const [name, setName] = useState('');
   const [emoji, setEmoji] = useState('📦');
+  const [customEmojiInput, setCustomEmojiInput] = useState('');
+  const [emojiError, setEmojiError] = useState('');
   const [type, setType] = useState<CategoryType>(urlType || 'expense');
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
@@ -101,6 +104,21 @@ export function CategoryForm(props: RouteProps) {
     }
   };
 
+  const handleCustomEmojiInput = (value: string) => {
+    setCustomEmojiInput(value);
+    setEmojiError('');
+    
+    if (value.trim()) {
+      const result = validateAndExtractEmoji(value);
+      if (result.error) {
+        setEmojiError(result.error);
+      } else if (result.emoji) {
+        setEmoji(result.emoji);
+        setEmojiError('');
+      }
+    }
+  };
+
   const handleCancel = () => {
     route('/categories');
   };
@@ -155,11 +173,32 @@ export function CategoryForm(props: RouteProps) {
                   key={e}
                   type="button"
                   class={`emoji-btn ${emoji === e ? 'active' : ''}`}
-                  onClick={() => setEmoji(e)}
+                  onClick={() => {
+                    setEmoji(e);
+                    setCustomEmojiInput('');
+                    setEmojiError('');
+                  }}
                 >
                   {e}
                 </button>
               ))}
+            </div>
+            <div class="custom-emoji-input">
+              <label>Atau ketik/tempel emoji sendiri:</label>
+              <input 
+                type="text"
+                value={customEmojiInput}
+                onInput={(e) => handleCustomEmojiInput((e.target as HTMLInputElement).value)}
+                placeholder="Ketik atau tempel emoji di sini"
+                maxLength={10}
+              />
+              {emojiError && <small class="error-text">{emojiError}</small>}
+              {!emojiError && customEmojiInput && (
+                <small class="success-text">✓ Emoji terpilih: {emoji}</small>
+              )}
+              <small class="form-hint">
+                Mendukung emoji majemuk (👨‍👩‍👧), bendera (🇮🇩), dan skin tone (👍🏻)
+              </small>
             </div>
           </div>
           
