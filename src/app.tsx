@@ -10,6 +10,8 @@ import { PocketDetail } from './pages/PocketDetail';
 import { PocketForm } from './pages/PocketForm';
 import { Categories } from './pages/Categories';
 import { CategoryForm } from './pages/CategoryForm';
+import { Budget } from './pages/Budget';
+import { BudgetForm } from './pages/BudgetForm';
 import { More } from './pages/More';
 import { Settings } from './pages/Settings';
 import { AppSettings } from './pages/AppSettings';
@@ -39,6 +41,9 @@ export function App() {
           <Categories path="/categories" />
           <CategoryForm path="/categories/new" />
           <CategoryForm path="/categories/:id/edit" />
+          <Budget path="/budget" />
+          <BudgetForm path="/budget/new" />
+          <BudgetForm path="/budget/:id/edit" />
           <More path="/more" />
           <Settings path="/settings" />
           <AppSettings path="/app-settings" />
