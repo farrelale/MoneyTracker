@@ -16,6 +16,8 @@ import { BudgetForm } from './pages/BudgetForm';
 import { More } from './pages/More';
 import { Settings } from './pages/Settings';
 import { AppSettings } from './pages/AppSettings';
+import { AiSettings } from './pages/AiSettings';
+import { AiChat } from './pages/AiChat';
 import { PINSetup } from './pages/PINSetup';
 import { PINManage } from './pages/PINManage';
 import { Export } from './pages/Export';
@@ -126,6 +128,8 @@ export function App() {
             <More path="/more" />
             <Settings path="/settings" />
             <AppSettings path="/app-settings" />
+            <AiSettings path="/ai-settings" />
+            <AiChat path="/ai-chat" />
             <PINSetup path="/pin-setup" />
             <PINManage path="/pin-manage" />
             <Export path="/export" />

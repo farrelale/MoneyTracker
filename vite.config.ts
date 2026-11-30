@@ -63,6 +63,17 @@ export default defineConfig({
           {
             urlPattern: /^https:\/\/generativelanguage\.googleapis\.com/,
             handler: 'NetworkOnly'
+          },
+          {
+            // Don't cache any AI API requests (custom providers)
+            urlPattern: ({ url }) => {
+              // Check if this might be an AI API call
+              const path = url.pathname;
+              return path.includes('/chat/completions') || 
+                     path.includes('/completions') || 
+                     path.includes('/v1/models');
+            },
+            handler: 'NetworkOnly'
           }
         ],
         navigateFallback: '/MoneyTracker/index.html',

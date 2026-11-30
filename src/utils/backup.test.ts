@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { validateBackupFile, restoreFromBackup } from './backup';
+import { validateBackupFile, restoreFromBackup, filterSettingsForBackup } from './backup';
 import { db } from '../db/schema';
 
 describe('Backup Validation', () => {
@@ -136,7 +136,7 @@ describe('Backup Restore', () => {
             name: 'Test Pocket',
             purpose: 'daily' as const,
             description: 'Test',
-            emoji: '💰',
+            emoji: '≡ƒÆ░',
             initialBalance: 100000,
             createdAt: Date.now()
           }
@@ -145,7 +145,7 @@ describe('Backup Restore', () => {
           {
             id: 1,
             name: 'Test Category',
-            emoji: '🍔',
+            emoji: '≡ƒìö',
             type: 'expense' as const,
             isDefault: false,
             createdAt: Date.now()
@@ -202,7 +202,7 @@ describe('Backup Restore', () => {
       name: 'Original Pocket',
       purpose: 'daily',
       description: 'Original',
-      emoji: '💰',
+      emoji: '≡ƒÆ░',
       initialBalance: 50000,
       createdAt: Date.now()
     });
@@ -240,7 +240,7 @@ describe('Backup Restore', () => {
       name: 'Original Pocket',
       purpose: 'daily',
       description: 'Original',
-      emoji: '💰',
+      emoji: '≡ƒÆ░',
       initialBalance: 50000,
       createdAt: Date.now()
     });
@@ -259,7 +259,7 @@ describe('Backup Restore', () => {
             name: 'Pocket 1',
             purpose: 'daily' as const,
             description: 'First',
-            emoji: '💰',
+            emoji: '≡ƒÆ░',
             initialBalance: 100000,
             createdAt: Date.now()
           },
@@ -268,7 +268,7 @@ describe('Backup Restore', () => {
             name: 'Pocket 2',
             purpose: 'daily' as const,
             description: 'Second',
-            emoji: '💵',
+            emoji: '≡ƒÆ╡',
             initialBalance: 200000,
             createdAt: Date.now()
           }
@@ -383,5 +383,48 @@ describe('Backup Restore', () => {
     // Verify blob has content (the blob object structure may differ in test environment)
     // Real validation happens in browser where Blob API is fully supported
     expect(typeof photo.blob).toBe('object');
+  });
+});
+
+describe('Kunci AI dan PIN di backup', () => {
+  beforeEach(async () => {
+    await db.settings.clear();
+  });
+
+  it('filterSettingsForBackup membuang PIN dan kunci AI', () => {
+    const out = filterSettingsForBackup([
+      { key: 'currency', value: 'IDR' },
+      { key: 'aiGeminiApiKey', value: 'g-secret' },
+      { key: 'aiCustomApiKey', value: 'c-secret' },
+      { key: 'aiProvider', value: 'gemini' },
+      { key: 'pinHash', value: 'h' },
+      { key: 'pinSalt', value: 's' }
+    ]);
+    const json = JSON.stringify(out);
+    expect(out.map(s => s.key).sort()).toEqual(['aiProvider', 'currency']);
+    expect(json).not.toContain('g-secret');
+    expect(json).not.toContain('c-secret');
+  });
+
+  it('restore tidak menghapus kunci AI yang sudah ada', async () => {
+    await db.settings.put({ key: 'aiGeminiApiKey', value: 'kunci-saya', updatedAt: Date.now() } as any);
+    await db.settings.put({ key: 'aiCustomApiKey', value: 'kunci-custom', updatedAt: Date.now() } as any);
+    await restoreFromBackup({
+      app: 'MoniKu', backupVersion: 1, schemaVersion: 1, createdAt: new Date().toISOString(),
+      data: { transactions: [], pockets: [], categories: [], budgets: [],
+        settings: [{ key: 'currency', value: 'USD' }], photos: [] }
+    } as any);
+    expect((await db.settings.get('aiGeminiApiKey'))?.value).toBe('kunci-saya');
+    expect((await db.settings.get('aiCustomApiKey'))?.value).toBe('kunci-custom');
+    expect((await db.settings.get('currency'))?.value).toBe('USD');
+  });
+
+  it('kunci AI di dalam file backup diabaikan saat restore', async () => {
+    await restoreFromBackup({
+      app: 'MoniKu', backupVersion: 1, schemaVersion: 1, createdAt: new Date().toISOString(),
+      data: { transactions: [], pockets: [], categories: [], budgets: [],
+        settings: [{ key: 'aiGeminiApiKey', value: 'dari-file' }], photos: [] }
+    } as any);
+    expect(await db.settings.get('aiGeminiApiKey')).toBeUndefined();
   });
 });

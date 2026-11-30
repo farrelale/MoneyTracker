@@ -20,7 +20,7 @@ Aplikasi pencatat uang pribadi untuk HP sendiri (tidak dijual, gratis). Mencatat
 | Framework | Web biasa (bukan Flutter) |
 | Chart | Chart.js (ringan) |
 | Export | Excel (.xlsx) dan CSV |
-| AI | Gemini Flash (gratis). Kunci API diisi user di Setting, disimpan di HP. Tidak ditaruh di kode. |
+| AI | Gemini (Google) atau Custom (OpenAI-compatible). Kunci API diisi user di Setting, disimpan di HP. Tidak ditaruh di kode. |
 
 ## 3. Aturan Bisnis (keputusan final)
 1. **Saldo total** = jumlah semua pocket. Boleh negatif.
@@ -65,11 +65,20 @@ Aplikasi pencatat uang pribadi untuk HP sendiri (tidak dijual, gratis). Mencatat
 - Tombol sembunyikan saldo (hide money)
 
 ### 4.6 AI (V1, opsional, butuh internet)
-- Ringkasan pengeluaran periode ini
-- Ask AI (contoh: "ringkasan 3 bulan terakhir")
-- Quotes ramah (contoh: "Periode ini banyak spending di bucin, lagi seneng bahagiain pasangan ya!")
-- Privasi: hanya kirim angka ringkasan (total per kategori, per periode). Jangan kirim catatan dan foto. Paket gratis Gemini boleh dipakai Google untuk melatih model.
-- Jika kuota habis: tampil pesan, app tetap jalan.
+- **Dua penyedia AI**: Gemini (bawaan) dan Custom (pola OpenAI-compatible)
+- **Gemini**: Kunci API user, endpoint REST generativelanguage.googleapis.com v1beta generateContent, header x-goog-api-key
+- **Custom**: User isi Base URL (harus HTTPS), kunci API (Authorization: Bearer), nama model, POST {base}/chat/completions
+- **Pengaturan AI**: Pilih penyedia, isi kunci (input password, tombol tampilkan), pilih model (Gemini: auto-load daftar model yang mendukung generateContent, default flash-lite atau flash), tombol "Tes koneksi", tombol "Hapus kunci"
+- Ringkasan pengeluaran periode ini (di Stats, kartu "Ringkasan AI" setelah filter periode, sebelum grafik)
+- Ask AI (layar chat sederhana dari Stats, tombol "Tanya AI")
+- Quotes ramah (contoh: "Periode ini banyak spending di Hiburan, lagi happy ya!")
+- **Cache**: Hasil ringkasan disimpan per (penyedia, model, periodType, start, end, hash data) agar tidak memanggil ulang; tombol "Perbarui" untuk refresh
+- **Privasi WAJIB**: Hanya kirim angka ringkasan (total masuk/keluar per periode, total per nama kategori, saldo per pocket dengan nama, jumlah transaksi, mata uang, 6-12 periode terakhir bila ditanya tren). **JANGAN** kirim catatan, foto, id, tanggal per transaksi, PIN, kunci
+- Prompt sistem bahasa Indonesia, ramah, singkat, format uang sesuai mata uang app, jangan mengarang angka, akui bila data kurang
+- **Batasan**: timeout 30 detik (AbortController), satu permintaan berjalan sekaligus, max token keluaran 500
+- Gagal/offline/kuota: pesan ramah, app tetap jalan
+- **Service worker**: Permintaan ke Gemini dan Base URL custom TIDAK di-cache (NetworkOnly)
+- **Catatan privasi di UI**: Kunci disimpan di HP tanpa enkripsi, paket gratis Gemini boleh dipakai Google untuk melatih model, saran batasi kunci ke situs farrelale.github.io, kunci TIDAK ikut Backup JSON
 
 ### 4.7 Ditunda
 - Suara (speech-to-text Indonesia+Inggris campur)

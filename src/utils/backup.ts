@@ -31,6 +31,14 @@ const MAX_BACKUP_SIZE = 100 * 1024 * 1024; // 100 MB
 /**
  * Create a backup of all data
  */
+/** Setting yang tidak boleh ikut backup dan tidak boleh ditimpa saat restore. */
+export const SECRET_SETTING_KEYS = ['pinHash', 'pinSalt', 'aiGeminiApiKey', 'aiCustomApiKey'];
+
+/** Buang setting rahasia (PIN, kunci AI) dari daftar setting. */
+export function filterSettingsForBackup<T extends { key: string }>(settings: T[]): T[] {
+  return settings.filter(s => !SECRET_SETTING_KEYS.includes(s.key));
+}
+
 export async function createBackup(): Promise<void> {
   try {
     // Collect all data
@@ -39,9 +47,9 @@ export async function createBackup(): Promise<void> {
     const categories = await db.categories.toArray();
     const budgets = await db.budgets.toArray();
     
-    // Get settings but exclude PIN hash/salt for security
+    // Get settings but exclude PIN hash/salt and AI keys for security
     const allSettings = await db.settings.toArray();
-    const settings = allSettings.filter(s => s.key !== 'pinHash' && s.key !== 'pinSalt');
+    const settings = filterSettingsForBackup(allSettings);
     
     // Convert photos to base64
     const photos = await db.photos.toArray();
@@ -141,9 +149,9 @@ export async function restoreFromBackup(backup: BackupData): Promise<void> {
     // Perform restore by clearing and adding in sequence
     // Using a single transaction for all tables to ensure atomicity
     await db.transaction('rw', [db.transactions, db.pockets, db.categories, db.budgets, db.settings, db.photos], async () => {
-      // Preserve PIN settings before clearing
-      const pinHash = await db.settings.get('pinHash');
-      const pinSalt = await db.settings.get('pinSalt');
+      // Simpan setting rahasia (PIN, kunci AI) sebelum dihapus
+      const secretSettings = (await db.settings.bulkGet(SECRET_SETTING_KEYS))
+        .filter((s): s is NonNullable<typeof s> => !!s);
       
       // Clear existing data
       await Promise.all([
@@ -161,15 +169,13 @@ export async function restoreFromBackup(backup: BackupData): Promise<void> {
         db.pockets.bulkAdd(backup.data.pockets),
         db.categories.bulkAdd(backup.data.categories),
         db.budgets.bulkAdd(backup.data.budgets),
-        db.settings.bulkAdd(backup.data.settings)
+        // Setting rahasia dari file backup diabaikan
+        db.settings.bulkAdd(filterSettingsForBackup(backup.data.settings))
       ]);
 
-      // Restore PIN settings if they existed before restore
-      if (pinHash) {
-        await db.settings.put(pinHash);
-      }
-      if (pinSalt) {
-        await db.settings.put(pinSalt);
+      // Kembalikan setting rahasia yang ada sebelum restore
+      if (secretSettings.length > 0) {
+        await db.settings.bulkPut(secretSettings);
       }
 
       // Restore photos (convert base64 back to Blob)
