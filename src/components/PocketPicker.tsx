@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'preact/hooks';
+import { route } from 'preact-router';
 import { db, Pocket } from '../db/schema';
 
 interface PocketPickerProps {
@@ -51,6 +52,16 @@ export function PocketPicker({ excludePocketId, onSelect, onClose }: PocketPicke
               </div>
             ))}
           </div>
+          
+          <button 
+            class="btn-primary btn-block"
+            onClick={() => {
+              onClose();
+              route('/pockets/new');
+            }}
+          >
+            + Buat Pocket Baru
+          </button>
         </div>
       </div>
     </div>

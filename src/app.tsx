@@ -6,8 +6,13 @@ import { AddTransaction } from './pages/AddTransaction';
 import { EditTransaction } from './pages/EditTransaction';
 import { Stats } from './pages/Stats';
 import { Pockets } from './pages/Pockets';
+import { PocketDetail } from './pages/PocketDetail';
+import { PocketForm } from './pages/PocketForm';
+import { Categories } from './pages/Categories';
+import { CategoryForm } from './pages/CategoryForm';
 import { More } from './pages/More';
 import { Settings } from './pages/Settings';
+import { AppSettings } from './pages/AppSettings';
 import { BottomNav } from './components/BottomNav';
 import { FloatingAddButton } from './components/FloatingAddButton';
 
@@ -28,8 +33,15 @@ export function App() {
           <EditTransaction path="/transactions/edit/:id" />
           <Stats path="/stats" />
           <Pockets path="/pockets" />
+          <PocketDetail path="/pockets/:id" />
+          <PocketForm path="/pockets/new" />
+          <PocketForm path="/pockets/:id/edit" />
+          <Categories path="/categories" />
+          <CategoryForm path="/categories/new" />
+          <CategoryForm path="/categories/:id/edit" />
           <More path="/more" />
           <Settings path="/settings" />
+          <AppSettings path="/app-settings" />
         </Router>
       </main>
       <FloatingAddButton currentPath={currentPath} />
