@@ -12,6 +12,7 @@ import { Categories } from './pages/Categories';
 import { CategoryForm } from './pages/CategoryForm';
 import { More } from './pages/More';
 import { Settings } from './pages/Settings';
+import { AppSettings } from './pages/AppSettings';
 import { BottomNav } from './components/BottomNav';
 import { FloatingAddButton } from './components/FloatingAddButton';
 
@@ -40,6 +41,7 @@ export function App() {
           <CategoryForm path="/categories/:id/edit" />
           <More path="/more" />
           <Settings path="/settings" />
+          <AppSettings path="/app-settings" />
         </Router>
       </main>
       <FloatingAddButton currentPath={currentPath} />

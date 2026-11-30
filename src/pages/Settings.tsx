@@ -53,12 +53,12 @@ export function Settings(_props: RouteProps) {
             <span class="badge-soon">Soon</span>
           </div>
           
-          <div class="menu-item disabled">
+          <div class="menu-item" onClick={() => route('/app-settings')}>
             <div class="menu-item-left">
               <span class="menu-icon">⚙️</span>
               <span class="menu-label">Pengaturan</span>
             </div>
-            <span class="badge-soon">Soon</span>
+            <span class="menu-arrow">›</span>
           </div>
         </div>
       </div>
