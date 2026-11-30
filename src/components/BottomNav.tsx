@@ -19,12 +19,22 @@ interface BottomNavProps {
 }
 
 export function BottomNav({ currentPath }: BottomNavProps) {
+  // Extract path from hash for comparison
+  const getActivePath = () => {
+    if (currentPath.startsWith('#')) {
+      return currentPath.substring(1);
+    }
+    return currentPath;
+  };
+  
+  const activePath = getActivePath();
+  
   return (
     <nav class="bottom-nav">
       {navItems.map(item => (
         <button
           key={item.path}
-          class={`nav-item ${currentPath === item.path ? 'active' : ''}`}
+          class={`nav-item ${activePath === item.path ? 'active' : ''}`}
           onClick={() => route(item.path)}
         >
           <span class="nav-icon">{item.icon}</span>

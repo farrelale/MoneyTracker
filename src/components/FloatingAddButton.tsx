@@ -5,8 +5,18 @@ interface FloatingAddButtonProps {
 }
 
 export function FloatingAddButton({ currentPath }: FloatingAddButtonProps) {
+  // Extract path from hash for comparison
+  const getActivePath = () => {
+    if (currentPath.startsWith('#')) {
+      return currentPath.substring(1);
+    }
+    return currentPath;
+  };
+  
+  const activePath = getActivePath();
+  
   // Hanya tampil di Home dan Transactions
-  const shouldShow = currentPath === '/' || currentPath === '/transactions';
+  const shouldShow = activePath === '/' || activePath === '/transactions';
   
   if (!shouldShow) {
     return null;

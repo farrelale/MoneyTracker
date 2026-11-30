@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'preact/hooks';
 import Router from 'preact-router';
+import { createHashHistory } from 'history';
 import { Home } from './pages/Home';
 import { Transactions } from './pages/Transactions';
 import { AddTransaction } from './pages/AddTransaction';
@@ -30,6 +31,7 @@ import { db } from './db/schema';
 import { requestPersistentStorage } from './utils/storage-persist';
 
 const BACKGROUND_TIMEOUT = 60000; // 1 menit
+const hashHistory = createHashHistory();
 
 export function App() {
   const [currentPath, setCurrentPath] = useState('/');
@@ -80,11 +82,6 @@ export function App() {
   const handleUnlock = () => {
     setIsLocked(false);
     setLastActiveTime(Date.now());
-    // Force route refresh setelah unlock
-    if (!currentPath || currentPath === '') {
-      setCurrentPath('/');
-      window.location.hash = '/';
-    }
   };
   
   const handleRoute = (e: any) => {
@@ -110,7 +107,7 @@ export function App() {
         <OfflineIndicator />
         <InstallPrompt />
         <main class="main-content">
-          <Router onChange={handleRoute}>
+          <Router onChange={handleRoute} history={hashHistory}>
             <Home path="/" />
             <Transactions path="/transactions" />
             <AddTransaction path="/transactions/add" />

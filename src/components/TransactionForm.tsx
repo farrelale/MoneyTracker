@@ -291,15 +291,8 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
   return (
     <div class="transaction-form">
       <div class="form-header">
-        <button class="btn-close" onClick={() => route('/transactions')}>✕</button>
+        <button class="btn-close" onClick={() => route('/transactions')}>‹ Kembali</button>
         <h2>{isEditing ? 'Edit Transaksi' : 'Tambah Transaksi'}</h2>
-        <button 
-          class={`btn-save ${canSave ? '' : 'disabled'}`}
-          onClick={handleSave}
-          disabled={!canSave}
-        >
-          Simpan
-        </button>
       </div>
 
       {/* Tabs */}
@@ -486,6 +479,16 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
           Hapus Transaksi
         </button>
       )}
+
+      {/* Sticky Save Button at Bottom */}
+      <div class="btn-save-sticky">
+        <button 
+          onClick={handleSave}
+          disabled={!canSave}
+        >
+          Simpan
+        </button>
+      </div>
 
       {/* Calculator Modal */}
       {showCalculator && (
