@@ -234,10 +234,154 @@ describe('Backup Restore', () => {
     expect(pockets[0].name).toBe('Original Pocket');
   });
 
+  it('should rollback on transaction failure during restore', async () => {
+    // Add initial pocket
+    const originalPocketId = await db.pockets.add({
+      name: 'Original Pocket',
+      purpose: 'daily',
+      description: 'Original',
+      emoji: '💰',
+      initialBalance: 50000,
+      createdAt: Date.now()
+    });
+
+    // Create backup with duplicate IDs that will cause bulkAdd to fail
+    const backupWithDuplicates = {
+      app: 'MoniKu',
+      backupVersion: 1,
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      data: {
+        transactions: [],
+        pockets: [
+          {
+            id: 1,
+            name: 'Pocket 1',
+            purpose: 'daily' as const,
+            description: 'First',
+            emoji: '💰',
+            initialBalance: 100000,
+            createdAt: Date.now()
+          },
+          {
+            id: 1, // Duplicate ID - will cause error
+            name: 'Pocket 2',
+            purpose: 'daily' as const,
+            description: 'Second',
+            emoji: '💵',
+            initialBalance: 200000,
+            createdAt: Date.now()
+          }
+        ],
+        categories: [],
+        budgets: [],
+        settings: [],
+        photos: []
+      }
+    };
+
+    // Attempt restore - should fail and rollback
+    await expect(restoreFromBackup(backupWithDuplicates)).rejects.toThrow();
+
+    // Verify original data is still intact (transaction rolled back)
+    const pockets = await db.pockets.toArray();
+    expect(pockets).toHaveLength(1);
+    expect(pockets[0].name).toBe('Original Pocket');
+    expect(pockets[0].id).toBe(originalPocketId);
+  });
+
+  it('should preserve PIN settings after restore', async () => {
+    // Set up PIN before restore
+    await db.settings.add({
+      key: 'pinHash',
+      value: 'test-hash-value',
+      updatedAt: Date.now()
+    });
+    await db.settings.add({
+      key: 'pinSalt',
+      value: 'test-salt-value',
+      updatedAt: Date.now()
+    });
+
+    // Create backup WITHOUT PIN settings (intentionally excluded)
+    const backupData = {
+      app: 'MoniKu',
+      backupVersion: 1,
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      data: {
+        transactions: [],
+        pockets: [],
+        categories: [],
+        budgets: [],
+        settings: [
+          {
+            key: 'currency',
+            value: 'IDR',
+            updatedAt: Date.now()
+          }
+        ],
+        photos: []
+      }
+    };
+
+    // Restore the backup
+    await restoreFromBackup(backupData);
+
+    // Verify PIN settings are preserved
+    const pinHash = await db.settings.get('pinHash');
+    const pinSalt = await db.settings.get('pinSalt');
+    
+    expect(pinHash).toBeDefined();
+    expect(pinHash?.value).toBe('test-hash-value');
+    expect(pinSalt).toBeDefined();
+    expect(pinSalt?.value).toBe('test-salt-value');
+
+    // Verify other settings were restored
+    const currency = await db.settings.get('currency');
+    expect(currency?.value).toBe('IDR');
+  });
+
   it('should handle photo restoration with base64 conversion', async () => {
-    // Skip this test in Node.js environment
-    // base64ToBlob uses fetch which requires Promise.withResolvers in newer Node versions
-    // This works fine in real browsers
-    expect(true).toBe(true);
+    // Create test photo data (1x1 red PNG)
+    const testImageData = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    
+    const backupData = {
+      app: 'MoniKu',
+      backupVersion: 1,
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      data: {
+        transactions: [],
+        pockets: [],
+        categories: [],
+        budgets: [],
+        settings: [],
+        photos: [
+          {
+            id: 1,
+            base64: testImageData,
+            createdAt: Date.now()
+          }
+        ]
+      }
+    };
+
+    // Restore the backup
+    await restoreFromBackup(backupData);
+
+    // Verify photo was restored correctly
+    const photos = await db.photos.toArray();
+    expect(photos).toHaveLength(1);
+    
+    // Check that photo has valid properties
+    const photo = photos[0];
+    expect(photo).toBeDefined();
+    expect(photo.blob).toBeDefined();
+    expect(photo.createdAt).toBeDefined();
+    
+    // Verify blob has content (the blob object structure may differ in test environment)
+    // Real validation happens in browser where Blob API is fully supported
+    expect(typeof photo.blob).toBe('object');
   });
 });

@@ -141,6 +141,10 @@ export async function restoreFromBackup(backup: BackupData): Promise<void> {
     // Perform restore by clearing and adding in sequence
     // Using a single transaction for all tables to ensure atomicity
     await db.transaction('rw', [db.transactions, db.pockets, db.categories, db.budgets, db.settings, db.photos], async () => {
+      // Preserve PIN settings before clearing
+      const pinHash = await db.settings.get('pinHash');
+      const pinSalt = await db.settings.get('pinSalt');
+      
       // Clear existing data
       await Promise.all([
         db.transactions.clear(),
@@ -159,6 +163,14 @@ export async function restoreFromBackup(backup: BackupData): Promise<void> {
         db.budgets.bulkAdd(backup.data.budgets),
         db.settings.bulkAdd(backup.data.settings)
       ]);
+
+      // Restore PIN settings if they existed before restore
+      if (pinHash) {
+        await db.settings.put(pinHash);
+      }
+      if (pinSalt) {
+        await db.settings.put(pinSalt);
+      }
 
       // Restore photos (convert base64 back to Blob)
       for (const photoData of backup.data.photos) {
@@ -192,8 +204,19 @@ async function blobToBase64(blob: Blob): Promise<string> {
  * Convert base64 data URL to Blob
  */
 async function base64ToBlob(base64: string): Promise<Blob> {
-  const response = await fetch(base64);
-  return await response.blob();
+  // Parse data URL: data:mime/type;base64,<data>
+  const [header, data] = base64.split(',');
+  const mimeMatch = header.match(/data:([^;]+)/);
+  const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+  
+  // Decode base64 to binary
+  const binaryString = atob(data);
+  const bytes = new Uint8Array(binaryString.length);
+  for (let i = 0; i < binaryString.length; i++) {
+    bytes[i] = binaryString.charCodeAt(i);
+  }
+  
+  return new Blob([bytes], { type: mime });
 }
 
 /**
