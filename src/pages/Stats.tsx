@@ -24,6 +24,7 @@ export function Stats(_props: RouteProps) {
   const [categoryData, setCategoryData] = useState<CategorySpending[]>([]);
   const [summary, setSummary] = useState({ income: 0, expense: 0, net: 0 });
   const [chartLoaded, setChartLoaded] = useState(false);
+  const [chartError, setChartError] = useState<string | null>(null);
   
   const donutChartRef = useRef<HTMLCanvasElement>(null);
   const barChartRef = useRef<HTMLCanvasElement>(null);
@@ -48,8 +49,11 @@ export function Stats(_props: RouteProps) {
       const { Chart, registerables } = await import('chart.js');
       Chart.register(...registerables);
       setChartLoaded(true);
+      setChartError(null);
     } catch (error) {
       console.error('Failed to load Chart.js:', error);
+      setChartError('Gagal memuat Chart.js. Periksa koneksi Anda.');
+      setChartLoaded(false);
     }
   };
 
@@ -82,178 +86,186 @@ export function Stats(_props: RouteProps) {
     daily: DailyTotal[],
     startDay: number
   ) => {
-    const { Chart } = await import('chart.js');
-    
-    // Donut Chart
-    if (donutChartRef.current) {
-      if (donutChartInstance.current) {
-        donutChartInstance.current.destroy();
+    try {
+      const { Chart } = await import('chart.js');
+      
+      // Donut Chart
+      if (donutChartRef.current && categories.length > 0) {
+        if (donutChartInstance.current) {
+          donutChartInstance.current.destroy();
+        }
+        
+        const ctx = donutChartRef.current.getContext('2d');
+        if (ctx) {
+          donutChartInstance.current = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+              labels: categories.map(c => c.categoryName),
+              datasets: [{
+                data: categories.map(c => c.amount),
+                backgroundColor: [
+                  '#10b981', '#3b82f6', '#f59e0b', '#ef4444', 
+                  '#8b5cf6', '#ec4899', '#06b6d4', '#6b7280'
+                ]
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: true,
+              plugins: {
+                legend: {
+                  display: false
+                },
+                tooltip: {
+                  callbacks: {
+                    label: (context) => {
+                      const value = context.parsed;
+                      const percentage = categories[context.dataIndex].percentage;
+                      return `Rp ${formatNumber(value)} (${percentage.toFixed(1)}%)`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
       }
       
-      const ctx = donutChartRef.current.getContext('2d');
-      if (ctx) {
-        donutChartInstance.current = new Chart(ctx, {
-          type: 'doughnut',
-          data: {
-            labels: categories.map(c => c.categoryName),
-            datasets: [{
-              data: categories.map(c => c.amount),
-              backgroundColor: [
-                '#10b981', '#3b82f6', '#f59e0b', '#ef4444', 
-                '#8b5cf6', '#ec4899', '#06b6d4', '#6b7280'
+      // Bar Chart
+      if (barChartRef.current && daily.length > 0) {
+        if (barChartInstance.current) {
+          barChartInstance.current.destroy();
+        }
+        
+        const ctx = barChartRef.current.getContext('2d');
+        if (ctx) {
+          barChartInstance.current = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: daily.map(d => {
+                const date = new Date(d.date);
+                return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+              }),
+              datasets: [
+                {
+                  label: 'Masuk',
+                  data: daily.map(d => d.income),
+                  backgroundColor: '#10b981'
+                },
+                {
+                  label: 'Keluar',
+                  data: daily.map(d => d.expense),
+                  backgroundColor: '#ef4444'
+                }
               ]
-            }]
-          },
-          options: {
-            responsive: true,
-            plugins: {
-              legend: {
-                display: false
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: true,
+              plugins: {
+                legend: {
+                  display: true,
+                  position: 'top'
+                },
+                tooltip: {
+                  callbacks: {
+                    label: (context) => {
+                      const value = typeof context.parsed.y === 'number' ? context.parsed.y : 0;
+                      return `${context.dataset.label}: Rp ${formatNumber(value)}`;
+                    }
+                  }
+                }
               },
-              tooltip: {
-                callbacks: {
-                  label: (context) => {
-                    const value = context.parsed;
-                    const percentage = categories[context.dataIndex].percentage;
-                    return `Rp ${formatNumber(value)} (${percentage.toFixed(1)}%)`;
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  ticks: {
+                    callback: (value) => `${formatNumber(value as number)}`
                   }
                 }
               }
             }
-          }
-        });
-      }
-    }
-    
-    // Bar Chart
-    if (barChartRef.current) {
-      if (barChartInstance.current) {
-        barChartInstance.current.destroy();
+          });
+        }
       }
       
-      const ctx = barChartRef.current.getContext('2d');
-      if (ctx) {
-        barChartInstance.current = new Chart(ctx, {
-          type: 'bar',
-          data: {
-            labels: daily.map(d => {
-              const date = new Date(d.date);
-              return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-            }),
-            datasets: [
-              {
-                label: 'Masuk',
-                data: daily.map(d => d.income),
-                backgroundColor: '#10b981'
+      // Line Chart (Trend)
+      if (lineChartRef.current) {
+        if (lineChartInstance.current) {
+          lineChartInstance.current.destroy();
+        }
+        
+        const trendData = await getBalanceTrend(6, startDay);
+        
+        const ctx = lineChartRef.current.getContext('2d');
+        if (ctx && trendData.length > 0) {
+          lineChartInstance.current = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: trendData.map(t => t.periodLabel),
+              datasets: [
+                {
+                  label: 'Masuk',
+                  data: trendData.map(t => t.income),
+                  borderColor: '#10b981',
+                  backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                  tension: 0.4
+                },
+                {
+                  label: 'Keluar',
+                  data: trendData.map(t => t.expense),
+                  borderColor: '#ef4444',
+                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                  tension: 0.4
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: true,
+              interaction: {
+                mode: 'index',
+                intersect: false
               },
-              {
-                label: 'Keluar',
-                data: daily.map(d => d.expense),
-                backgroundColor: '#ef4444'
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            plugins: {
-              legend: {
-                display: true,
-                position: 'top'
+              plugins: {
+                legend: {
+                  display: true,
+                  position: 'top'
+                },
+                tooltip: {
+                  callbacks: {
+                    title: (context) => {
+                      const index = context[0].dataIndex;
+                      const trend = trendData[index];
+                      return trend.periodLabel;
+                    },
+                    afterTitle: (context) => {
+                      const index = context[0].dataIndex;
+                      const trend = trendData[index];
+                      return `Selisih: Rp ${formatNumber(trend.income - trend.expense)}`;
+                    },
+                    label: (context) => {
+                      const value = typeof context.parsed.y === 'number' ? context.parsed.y : 0;
+                      return `${context.dataset.label}: Rp ${formatNumber(value)}`;
+                    }
+                  }
+                }
               },
-              tooltip: {
-                callbacks: {
-                  label: (context) => {
-                    const value = typeof context.parsed.y === 'number' ? context.parsed.y : 0;
-                    return `${context.dataset.label}: Rp ${formatNumber(value)}`;
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  ticks: {
+                    callback: (value) => `${formatNumber(value as number)}`
                   }
                 }
               }
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                ticks: {
-                  callback: (value) => `${formatNumber(value as number)}`
-                }
-              }
             }
-          }
-        });
+          });
+        }
       }
-    }
-    
-    // Line Chart (Trend)
-    if (lineChartRef.current) {
-      if (lineChartInstance.current) {
-        lineChartInstance.current.destroy();
-      }
-      
-      const trendData = await getBalanceTrend(6, startDay);
-      
-      const ctx = lineChartRef.current.getContext('2d');
-      if (ctx) {
-        lineChartInstance.current = new Chart(ctx, {
-          type: 'line',
-          data: {
-            labels: trendData.map(t => t.periodLabel),
-            datasets: [
-              {
-                label: 'Masuk',
-                data: trendData.map(t => t.income),
-                borderColor: '#10b981',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                tension: 0.4
-              },
-              {
-                label: 'Keluar',
-                data: trendData.map(t => t.expense),
-                borderColor: '#ef4444',
-                backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                tension: 0.4
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            interaction: {
-              mode: 'index',
-              intersect: false
-            },
-            plugins: {
-              legend: {
-                display: true,
-                position: 'top'
-              },
-              tooltip: {
-                callbacks: {
-                  title: (context) => {
-                    const index = context[0].dataIndex;
-                    const trend = trendData[index];
-                    return trend.periodLabel;
-                  },
-                  afterTitle: (context) => {
-                    const index = context[0].dataIndex;
-                    const trend = trendData[index];
-                    return `Selisih: Rp ${formatNumber(trend.income - trend.expense)}`;
-                  },
-                  label: (context) => {
-                    const value = typeof context.parsed.y === 'number' ? context.parsed.y : 0;
-                    return `${context.dataset.label}: Rp ${formatNumber(value)}`;
-                  }
-                }
-              }
-            },
-            scales: {
-              y: {
-                beginAtZero: true,
-                ticks: {
-                  callback: (value) => `${formatNumber(value as number)}`
-                }
-              }
-            }
-          }
-        });
-      }
+    } catch (error) {
+      console.error('Error rendering charts:', error);
+      setChartError('Gagal menampilkan grafik');
     }
   };
 
@@ -295,6 +307,14 @@ export function Stats(_props: RouteProps) {
         </div>
         <div class="loading">
           <p>Memuat grafik...</p>
+          {chartError && (
+            <div class="error-message">
+              <p>{chartError}</p>
+              <button class="btn-retry" onClick={loadChartJS}>
+                🔄 Coba Lagi
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );

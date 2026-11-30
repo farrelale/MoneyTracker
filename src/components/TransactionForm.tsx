@@ -1,9 +1,10 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
 import { route } from 'preact-router';
 import { db, Category, Pocket, Transaction } from '../db/schema';
-import { evaluateExpression, formatNumber } from '../utils/calculator';
+import { formatNumber } from '../utils/calculator';
 import { CategoryPicker } from './CategoryPicker';
 import { PocketPicker } from './PocketPicker';
+import { CalculatorModal } from './CalculatorModal';
 import { compressImage, createPreviewURL, revokePreviewURL } from '../utils/photo';
 
 interface TransactionFormProps {
@@ -12,8 +13,9 @@ interface TransactionFormProps {
 
 export function TransactionForm({ transactionId }: TransactionFormProps) {
   const [type, setType] = useState<'expense' | 'income' | 'transfer'>('expense');
-  const [expression, setExpression] = useState('');
+  const [displayAmount, setDisplayAmount] = useState('');
   const [amount, setAmount] = useState(0);
+  const [showCalculator, setShowCalculator] = useState(false);
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [pocketId, setPocketId] = useState<number | null>(null);
   const [fromPocketId, setFromPocketId] = useState<number | null>(null);
@@ -57,7 +59,7 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
     setIsEditing(true);
     setType(tx.type);
     setAmount(tx.amount);
-    setExpression(tx.amount.toString());
+    setDisplayAmount(formatNumber(tx.amount));
     setDate(tx.date);
     setNote(tx.note);
     setPhotoId(tx.photoId || null);
@@ -122,25 +124,39 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
     }
   };
 
-  // Update amount saat expression berubah
-  useEffect(() => {
-    try {
-      const result = evaluateExpression(expression);
-      setAmount(result);
-    } catch (e) {
-      // Jika error, tetap tampilkan expression tapi amount = 0
-      setAmount(0);
-    }
-  }, [expression]);
+  // Parse dan format input nominal
+  const parseAmountInput = (input: string): number => {
+    const cleanedInput = input.replace(/[^\d]/g, '');
+    return cleanedInput === '' ? 0 : parseInt(cleanedInput, 10);
+  };
 
-  const handleKeypad = (value: string) => {
-    if (value === '⌫') {
-      setExpression(prev => prev.slice(0, -1));
-    } else if (value === '000') {
-      setExpression(prev => prev + '000');
+  const handleAmountInput = (e: Event) => {
+    const input = (e.target as HTMLInputElement).value;
+    const parsed = parseAmountInput(input);
+    setAmount(parsed);
+    setDisplayAmount(input);
+  };
+
+  const handleAmountBlur = () => {
+    // Format saat kehilangan fokus
+    if (amount > 0) {
+      setDisplayAmount(formatNumber(amount));
     } else {
-      setExpression(prev => prev + value);
+      setDisplayAmount('');
     }
+  };
+
+  const handleAmountFocus = () => {
+    // Hapus format saat fokus untuk memudahkan edit
+    if (amount > 0) {
+      setDisplayAmount(amount.toString());
+    }
+  };
+
+  const handleCalculatorUse = (calculatedAmount: number) => {
+    setAmount(calculatedAmount);
+    setDisplayAmount(formatNumber(calculatedAmount));
+    setShowCalculator(false);
   };
   
   const handlePhotoSelect = async (e: Event) => {
@@ -310,10 +326,30 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
         </button>
       </div>
 
-      {/* Amount Display */}
-      <div class="amount-display">
-        <div class="expression">{expression || '0'}</div>
-        <div class="amount">Rp {formatNumber(amount)}</div>
+      {/* Amount Input Field with Calculator Button */}
+      <div class="amount-input-section">
+        <label>Nominal</label>
+        <div class="amount-input-group">
+          <span class="currency-prefix">Rp</span>
+          <input 
+            type="text"
+            inputmode="decimal"
+            value={displayAmount}
+            onInput={handleAmountInput}
+            onFocus={handleAmountFocus}
+            onBlur={handleAmountBlur}
+            placeholder="0"
+            class="amount-input"
+          />
+          <button 
+            type="button"
+            class="btn-calculator"
+            onClick={() => setShowCalculator(true)}
+            title="Buka kalkulator"
+          >
+            🧮
+          </button>
+        </div>
       </div>
 
       {/* Fields */}
@@ -427,38 +463,19 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
         </div>
       </div>
 
-      {/* Keypad */}
-      <div class="keypad">
-        <div class="keypad-row">
-          <button onClick={() => handleKeypad('7')}>7</button>
-          <button onClick={() => handleKeypad('8')}>8</button>
-          <button onClick={() => handleKeypad('9')}>9</button>
-          <button onClick={() => handleKeypad('/')} class="operator">÷</button>
-        </div>
-        <div class="keypad-row">
-          <button onClick={() => handleKeypad('4')}>4</button>
-          <button onClick={() => handleKeypad('5')}>5</button>
-          <button onClick={() => handleKeypad('6')}>6</button>
-          <button onClick={() => handleKeypad('*')} class="operator">×</button>
-        </div>
-        <div class="keypad-row">
-          <button onClick={() => handleKeypad('1')}>1</button>
-          <button onClick={() => handleKeypad('2')}>2</button>
-          <button onClick={() => handleKeypad('3')}>3</button>
-          <button onClick={() => handleKeypad('-')} class="operator">−</button>
-        </div>
-        <div class="keypad-row">
-          <button onClick={() => handleKeypad('000')}>000</button>
-          <button onClick={() => handleKeypad('0')}>0</button>
-          <button onClick={() => handleKeypad('⌫')} class="operator">⌫</button>
-          <button onClick={() => handleKeypad('+')} class="operator">+</button>
-        </div>
-      </div>
-
       {isEditing && (
         <button class="btn-delete" onClick={handleDelete}>
           Hapus Transaksi
         </button>
+      )}
+
+      {/* Calculator Modal */}
+      {showCalculator && (
+        <CalculatorModal
+          initialValue={amount}
+          onClose={() => setShowCalculator(false)}
+          onUse={handleCalculatorUse}
+        />
       )}
 
       {/* Bottom Sheets */}

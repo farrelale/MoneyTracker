@@ -22,6 +22,7 @@ import { Backup } from './pages/Backup';
 import { BottomNav } from './components/BottomNav';
 import { FloatingAddButton } from './components/FloatingAddButton';
 import { LockScreen } from './components/LockScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import PWAUpdateBanner from './components/PWAUpdateBanner';
 import OfflineIndicator from './components/OfflineIndicator';
 import InstallPrompt from './components/InstallPrompt';
@@ -79,6 +80,11 @@ export function App() {
   const handleUnlock = () => {
     setIsLocked(false);
     setLastActiveTime(Date.now());
+    // Force route refresh setelah unlock
+    if (!currentPath || currentPath === '') {
+      setCurrentPath('/');
+      window.location.hash = '/';
+    }
   };
   
   const handleRoute = (e: any) => {
@@ -98,38 +104,40 @@ export function App() {
   }
   
   return (
-    <div class="app">
-      <PWAUpdateBanner />
-      <OfflineIndicator />
-      <InstallPrompt />
-      <main class="main-content">
-        <Router onChange={handleRoute}>
-          <Home path="/" />
-          <Transactions path="/transactions" />
-          <AddTransaction path="/transactions/add" />
-          <EditTransaction path="/transactions/edit/:id" />
-          <Stats path="/stats" />
-          <Pockets path="/pockets" />
-          <PocketDetail path="/pockets/:id" />
-          <PocketForm path="/pockets/new" />
-          <PocketForm path="/pockets/:id/edit" />
-          <Categories path="/categories" />
-          <CategoryForm path="/categories/new" />
-          <CategoryForm path="/categories/:id/edit" />
-          <Budget path="/budget" />
-          <BudgetForm path="/budget/new" />
-          <BudgetForm path="/budget/:id/edit" />
-          <More path="/more" />
-          <Settings path="/settings" />
-          <AppSettings path="/app-settings" />
-          <PINSetup path="/pin-setup" />
-          <PINManage path="/pin-manage" />
-          <Export path="/export" />
-          <Backup path="/backup" />
-        </Router>
-      </main>
-      <FloatingAddButton currentPath={currentPath} />
-      <BottomNav currentPath={currentPath} />
-    </div>
+    <ErrorBoundary>
+      <div class="app">
+        <PWAUpdateBanner />
+        <OfflineIndicator />
+        <InstallPrompt />
+        <main class="main-content">
+          <Router onChange={handleRoute}>
+            <Home path="/" />
+            <Transactions path="/transactions" />
+            <AddTransaction path="/transactions/add" />
+            <EditTransaction path="/transactions/edit/:id" />
+            <Stats path="/stats" />
+            <Pockets path="/pockets" />
+            <PocketDetail path="/pockets/:id" />
+            <PocketForm path="/pockets/new" />
+            <PocketForm path="/pockets/:id/edit" />
+            <Categories path="/categories" />
+            <CategoryForm path="/categories/new" />
+            <CategoryForm path="/categories/:id/edit" />
+            <Budget path="/budget" />
+            <BudgetForm path="/budget/new" />
+            <BudgetForm path="/budget/:id/edit" />
+            <More path="/more" />
+            <Settings path="/settings" />
+            <AppSettings path="/app-settings" />
+            <PINSetup path="/pin-setup" />
+            <PINManage path="/pin-manage" />
+            <Export path="/export" />
+            <Backup path="/backup" />
+          </Router>
+        </main>
+        <FloatingAddButton currentPath={currentPath} />
+        <BottomNav currentPath={currentPath} />
+      </div>
+    </ErrorBoundary>
   );
 }
