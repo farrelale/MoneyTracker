@@ -7,6 +7,8 @@ import { CategoryPicker } from './CategoryPicker';
 import { PocketPicker } from './PocketPicker';
 import { CalculatorModal } from './CalculatorModal';
 import { compressImage, createPreviewURL, revokePreviewURL } from '../utils/photo';
+import { Snackbar } from './Snackbar';
+import { PhotoViewer } from './PhotoViewer';
 
 interface TransactionFormProps {
   transactionId?: number;
@@ -42,6 +44,13 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
   
   const [isEditing, setIsEditing] = useState(false);
   const [isTransferLocked, setIsTransferLocked] = useState(false);
+  
+  // Undo delete states
+  const [showDeleteSnackbar, setShowDeleteSnackbar] = useState(false);
+  const [deletedTransaction, setDeletedTransaction] = useState<{ id: number; transaction: Transaction } | null>(null);
+  
+  // Photo viewer state
+  const [showPhotoViewer, setShowPhotoViewer] = useState(false);
 
   // Load default category dan pocket terakhir digunakan
   useEffect(() => {
@@ -267,20 +276,51 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
     const confirmed = confirm('Hapus transaksi ini?');
     if (!confirmed) return;
 
-    // Hapus foto jika ada
+    // Get the transaction before soft-deleting
     const tx = await db.transactions.get(transactionId);
-    if (tx?.photoId) {
-      await db.photos.delete(tx.photoId);
-    }
+    if (!tx) return;
 
-    await db.transactions.delete(transactionId);
-    
-    // Cleanup preview URL
+    // Soft-delete: set deletedAt timestamp
+    const now = Date.now();
+    await db.transactions.update(transactionId, {
+      deletedAt: now
+    });
+
+    // Store for potential undo
+    setDeletedTransaction({ id: transactionId, transaction: tx });
+    setShowDeleteSnackbar(true);
+
+    // Navigate back after a short delay
+    setTimeout(() => {
+      route('/transactions');
+    }, 300);
+  };
+
+  const handleUndoDelete = async () => {
+    if (!deletedTransaction) return;
+
+    // Restore: remove deletedAt timestamp
+    await db.transactions.update(deletedTransaction.id, {
+      deletedAt: undefined
+    });
+
+    setShowDeleteSnackbar(false);
+    setDeletedTransaction(null);
+
+    // Stay on current page or navigate back
+    route(`/edit-transaction/${deletedTransaction.id}`);
+  };
+
+  const handleDismissSnackbar = () => {
+    setShowDeleteSnackbar(false);
+    setDeletedTransaction(null);
+    // Transaction remains soft-deleted
+  };
+
+  const handlePhotoClick = () => {
     if (photoPreviewURL) {
-      revokePreviewURL(photoPreviewURL);
+      setShowPhotoViewer(true);
     }
-    
-    route('/transactions');
   };
 
   const canSave = amount > 0 && (
@@ -427,7 +467,12 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
           <label>Foto (opsional)</label>
           {photoPreviewURL ? (
             <div class="photo-preview">
-              <img src={photoPreviewURL} alt="Preview" />
+              <img 
+                src={photoPreviewURL} 
+                alt="Preview" 
+                onClick={handlePhotoClick}
+                title="Klik untuk melihat foto layar penuh"
+              />
               <button 
                 class="btn-remove-photo"
                 onClick={handleRemovePhoto}
@@ -544,6 +589,25 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
             setShowToPocketPicker(false);
           }}
           onClose={() => setShowToPocketPicker(false)}
+        />
+      )}
+
+      {/* Snackbar for Undo Delete */}
+      {showDeleteSnackbar && (
+        <Snackbar
+          message="Dihapus. Batalkan"
+          actionLabel="Batalkan"
+          onAction={handleUndoDelete}
+          onDismiss={handleDismissSnackbar}
+          duration={3000}
+        />
+      )}
+
+      {/* Photo Viewer */}
+      {showPhotoViewer && photoPreviewURL && (
+        <PhotoViewer
+          photoUrl={photoPreviewURL}
+          onClose={() => setShowPhotoViewer(false)}
         />
       )}
     </div>

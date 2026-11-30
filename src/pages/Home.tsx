@@ -6,7 +6,7 @@ import { formatNumber } from '../utils/calculator';
 import { getBudgetStatus, BudgetStatus } from '../utils/budget';
 import { getCurrentPeriod, formatPeriodLabelFull } from '../utils/period';
 import { BackupReminder } from '../components/BackupReminder';
-
+import { StorageWarning } from '../components/StorageWarning';
 interface RouteProps {
   path?: string;
 }
@@ -230,6 +230,9 @@ export function Home(_props: RouteProps) {
       </div>
       
       <div class="page-content">
+        {/* Storage Warning */}
+        <StorageWarning />
+        
         {/* Backup Reminder */}
         <BackupReminder />
         
