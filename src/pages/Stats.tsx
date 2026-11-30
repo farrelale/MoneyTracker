@@ -4,12 +4,10 @@ import {
   PeriodType, 
   getPeriodByType, 
   getCategoryBreakdown, 
-  getDailyTotals, 
   getBucketedTotals,
   getBalanceTrend,
   getPeriodSummary,
   CategorySpending,
-  DailyTotal,
   BucketedTotal,
   TrendPoint
 } from '../utils/stats';

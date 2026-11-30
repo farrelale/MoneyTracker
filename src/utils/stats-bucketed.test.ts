@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { db, Transaction } from '../db/schema';
+import { db } from '../db/schema';
 import { getBucketedTotals } from './stats';
 
 describe('getBucketedTotals', () => {

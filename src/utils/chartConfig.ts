@@ -138,7 +138,7 @@ export function buildBucketedBarChartConfig(
     options: {
       responsive: true,
       maintainAspectRatio: true,
-      onClick: onClick ? (event, elements) => {
+      onClick: onClick ? (_event, elements) => {
         if (elements.length > 0) {
           const index = elements[0].index;
           onClick(index);
