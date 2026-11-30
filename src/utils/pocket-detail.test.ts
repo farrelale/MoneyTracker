@@ -178,4 +178,47 @@ describe('pocket-detail utils', () => {
       expect(periods[0].end).toBe('2026-07-24');
     });
   });
+
+  describe('getPocketTransactions', () => {
+    it('should not include future transactions', async () => {
+      const today = new Date().toISOString().split('T')[0];
+      
+      await db.transactions.add({
+        type: 'income',
+        amount: 100000,
+        date: today,
+        categoryId: 2,
+        pocketId: 1,
+        note: '',
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+      
+      // Transaksi masa depan
+      const futureDate = new Date();
+      futureDate.setDate(futureDate.getDate() + 10);
+      const futureDateStr = futureDate.toISOString().split('T')[0];
+      
+      await db.transactions.add({
+        type: 'income',
+        amount: 200000,
+        date: futureDateStr,
+        categoryId: 2,
+        pocketId: 1,
+        note: '',
+        createdAt: Date.now(),
+        updatedAt: Date.now()
+      });
+      
+      const { getPocketTransactions } = await import('./pocket-detail');
+      const txs = await getPocketTransactions(1, {
+        start: '2026-01-01',
+        end: '2026-12-31'
+      });
+      
+      // Hanya transaksi hari ini yang diambil
+      expect(txs.length).toBe(1);
+      expect(txs[0].amount).toBe(100000);
+    });
+  });
 });

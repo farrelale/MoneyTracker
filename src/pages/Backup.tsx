@@ -108,7 +108,8 @@ PERINGATAN: Data saat ini akan DIGANTI dengan data dari backup ini.
       
       // Reload page after 2 seconds
       setTimeout(() => {
-        window.location.href = '/';
+        window.location.replace('/MoneyTracker/#/');
+        window.location.reload();
       }, 2000);
     } catch (error) {
       console.error('Restore failed:', error);

@@ -151,3 +151,66 @@ export function getLast6Periods(currentPeriod: Period, startDay: number): Period
   
   return periods;
 }
+
+/**
+ * Generate 6 periode minggu terakhir
+ */
+export function getLast6Weeks(currentWeek: Period): Period[] {
+  const periods: Period[] = [currentWeek];
+  
+  for (let i = 1; i < 6; i++) {
+    const prevStart = new Date(currentWeek.start);
+    prevStart.setDate(prevStart.getDate() - (7 * i));
+    
+    const prevEnd = new Date(prevStart);
+    prevEnd.setDate(prevStart.getDate() + 6);
+    
+    periods.unshift({
+      start: prevStart.toISOString().split('T')[0],
+      end: prevEnd.toISOString().split('T')[0]
+    });
+  }
+  
+  return periods;
+}
+
+/**
+ * Generate 6 tahun terakhir
+ */
+export function getLast6Years(currentYear: number): Period[] {
+  const periods: Period[] = [];
+  
+  for (let i = 5; i >= 0; i--) {
+    const year = currentYear - i;
+    periods.push({
+      start: `${year}-01-01`,
+      end: `${year}-12-31`
+    });
+  }
+  
+  return periods;
+}
+
+/**
+ * Ambil transaksi pocket untuk periode tertentu (tidak termasuk masa depan dan soft-delete)
+ */
+export async function getPocketTransactions(
+  pocketId: number,
+  period: Period
+): Promise<any[]> {
+  const today = new Date().toISOString().split('T')[0];
+  const endDate = period.end > today ? today : period.end;
+  
+  const transactions = await db.transactions
+    .filter(tx => 
+      !tx.deletedAt && 
+      tx.date >= period.start && 
+      tx.date <= endDate &&
+      (tx.pocketId === pocketId || 
+       tx.fromPocketId === pocketId || 
+       tx.toPocketId === pocketId)
+    )
+    .toArray();
+  
+  return transactions;
+}

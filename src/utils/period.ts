@@ -62,3 +62,132 @@ export function getCurrentWeek(): Period {
     end: sunday.toISOString().split('T')[0]
   };
 }
+
+/**
+ * Hitung tahun ini
+ */
+export function getCurrentYear(): Period {
+  const year = new Date().getFullYear();
+  return {
+    start: `${year}-01-01`,
+    end: `${year}-12-31`
+  };
+}
+
+/**
+ * Navigasi periode: periode berikutnya
+ */
+export function getNextPeriod(period: Period, type: 'week' | 'month' | 'year', _startDay: number = 1): Period {
+  if (type === 'week') {
+    const nextStart = new Date(period.start);
+    nextStart.setDate(nextStart.getDate() + 7);
+    
+    const nextEnd = new Date(nextStart);
+    nextEnd.setDate(nextStart.getDate() + 6);
+    
+    return {
+      start: nextStart.toISOString().split('T')[0],
+      end: nextEnd.toISOString().split('T')[0]
+    };
+  }
+  
+  if (type === 'month') {
+    const nextStart = new Date(period.start);
+    nextStart.setMonth(nextStart.getMonth() + 1);
+    
+    const nextEnd = new Date(nextStart);
+    nextEnd.setMonth(nextEnd.getMonth() + 1);
+    nextEnd.setDate(nextEnd.getDate() - 1);
+    
+    return {
+      start: nextStart.toISOString().split('T')[0],
+      end: nextEnd.toISOString().split('T')[0]
+    };
+  }
+  
+  // year
+  const year = parseInt(period.start.split('-')[0]) + 1;
+  return {
+    start: `${year}-01-01`,
+    end: `${year}-12-31`
+  };
+}
+
+/**
+ * Navigasi periode: periode sebelumnya
+ */
+export function getPrevPeriod(period: Period, type: 'week' | 'month' | 'year', _startDay: number = 1): Period {
+  if (type === 'week') {
+    const prevStart = new Date(period.start);
+    prevStart.setDate(prevStart.getDate() - 7);
+    
+    const prevEnd = new Date(prevStart);
+    prevEnd.setDate(prevStart.getDate() + 6);
+    
+    return {
+      start: prevStart.toISOString().split('T')[0],
+      end: prevEnd.toISOString().split('T')[0]
+    };
+  }
+  
+  if (type === 'month') {
+    const prevStart = new Date(period.start);
+    prevStart.setMonth(prevStart.getMonth() - 1);
+    
+    const prevEnd = new Date(prevStart);
+    prevEnd.setMonth(prevEnd.getMonth() + 1);
+    prevEnd.setDate(prevEnd.getDate() - 1);
+    
+    return {
+      start: prevStart.toISOString().split('T')[0],
+      end: prevEnd.toISOString().split('T')[0]
+    };
+  }
+  
+  // year
+  const year = parseInt(period.start.split('-')[0]) - 1;
+  return {
+    start: `${year}-01-01`,
+    end: `${year}-12-31`
+  };
+}
+
+/**
+ * Format label periode untuk tampilan
+ */
+export function formatPeriodLabel(period: Period, type: 'week' | 'month' | 'year'): string {
+  if (type === 'week') {
+    const start = new Date(period.start);
+    const end = new Date(period.end);
+    
+    const startDay = start.getDate();
+    const endDay = end.getDate();
+    const startMonth = start.toLocaleDateString('id-ID', { month: 'short' });
+    const endMonth = end.toLocaleDateString('id-ID', { month: 'short' });
+    
+    if (startMonth === endMonth) {
+      return `${startDay} - ${endDay} ${startMonth}`;
+    } else {
+      return `${startDay} ${startMonth} - ${endDay} ${endMonth}`;
+    }
+  }
+  
+  if (type === 'month') {
+    const start = new Date(period.start);
+    const end = new Date(period.end);
+    
+    const startDay = start.getDate();
+    const endDay = end.getDate();
+    const startMonth = start.toLocaleDateString('id-ID', { month: 'short' });
+    const endMonth = end.toLocaleDateString('id-ID', { month: 'short' });
+    
+    if (startMonth === endMonth) {
+      return startMonth;
+    } else {
+      return `${startDay} ${startMonth} - ${endDay} ${endMonth}`;
+    }
+  }
+  
+  // year
+  return period.start.split('-')[0];
+}
