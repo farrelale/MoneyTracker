@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useRef } from 'preact/hooks';
 import { route } from 'preact-router';
 import { db, Category, Pocket, Transaction } from '../db/schema';
 import { evaluateExpression, formatNumber } from '../utils/calculator';
 import { CategoryPicker } from './CategoryPicker';
 import { PocketPicker } from './PocketPicker';
+import { compressImage, createPreviewURL, revokePreviewURL } from '../utils/photo';
 
 interface TransactionFormProps {
   transactionId?: number;
@@ -19,6 +20,11 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
   const [toPocketId, setToPocketId] = useState<number | null>(null);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [note, setNote] = useState('');
+  const [photoId, setPhotoId] = useState<number | null>(null);
+  const [photoPreviewURL, setPhotoPreviewURL] = useState<string | null>(null);
+  const [isCompressing, setIsCompressing] = useState(false);
+  
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [showPocketPicker, setShowPocketPicker] = useState(false);
@@ -54,6 +60,16 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
     setExpression(tx.amount.toString());
     setDate(tx.date);
     setNote(tx.note);
+    setPhotoId(tx.photoId || null);
+    
+    // Load foto jika ada
+    if (tx.photoId) {
+      const photo = await db.photos.get(tx.photoId);
+      if (photo) {
+        const url = createPreviewURL(photo.blob);
+        setPhotoPreviewURL(url);
+      }
+    }
 
     if (tx.type === 'transfer') {
       setFromPocketId(tx.fromPocketId!);
@@ -126,6 +142,61 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
       setExpression(prev => prev + value);
     }
   };
+  
+  const handlePhotoSelect = async (e: Event) => {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    
+    if (!file) return;
+    
+    setIsCompressing(true);
+    
+    try {
+      const result = await compressImage(file);
+      
+      // Simpan foto ke database
+      const photoIdValue = await db.photos.add({
+        blob: result.blob,
+        createdAt: Date.now()
+      });
+      
+      // Buat preview URL
+      if (photoPreviewURL) {
+        revokePreviewURL(photoPreviewURL);
+      }
+      const previewURL = createPreviewURL(result.blob);
+      
+      setPhotoId(Number(photoIdValue));
+      setPhotoPreviewURL(previewURL);
+      
+      // Reset input
+      input.value = '';
+    } catch (err: any) {
+      alert(err.message || 'Gagal memproses foto');
+    } finally {
+      setIsCompressing(false);
+    }
+  };
+  
+  const handleRemovePhoto = async () => {
+    if (!photoId) return;
+    
+    const confirmed = confirm('Hapus foto ini?');
+    if (!confirmed) return;
+    
+    // Hapus dari database jika bukan foto yang sudah tersimpan di transaksi
+    if (!isEditing) {
+      await db.photos.delete(photoId);
+    }
+    
+    // Revoke URL dan reset state
+    if (photoPreviewURL) {
+      revokePreviewURL(photoPreviewURL);
+    }
+    
+    setPhotoId(null);
+    setPhotoPreviewURL(null);
+  };
 
   const handleSave = async () => {
     if (amount === 0) return;
@@ -153,6 +224,7 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
       fromPocketId: type === 'transfer' ? fromPocketId! : undefined,
       toPocketId: type === 'transfer' ? toPocketId! : undefined,
       note,
+      photoId: photoId || undefined,
       createdAt: isEditing ? (await db.transactions.get(transactionId!))!.createdAt : now,
       updatedAt: now
     };
@@ -161,6 +233,11 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
       await db.transactions.update(transactionId, transaction);
     } else {
       await db.transactions.add(transaction);
+    }
+
+    // Cleanup preview URL
+    if (photoPreviewURL) {
+      revokePreviewURL(photoPreviewURL);
     }
 
     route('/transactions');
@@ -172,7 +249,19 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
     const confirmed = confirm('Hapus transaksi ini?');
     if (!confirmed) return;
 
+    // Hapus foto jika ada
+    const tx = await db.transactions.get(transactionId);
+    if (tx?.photoId) {
+      await db.photos.delete(tx.photoId);
+    }
+
     await db.transactions.delete(transactionId);
+    
+    // Cleanup preview URL
+    if (photoPreviewURL) {
+      revokePreviewURL(photoPreviewURL);
+    }
+    
     route('/transactions');
   };
 
@@ -301,6 +390,40 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
             placeholder="Tambah catatan..."
             class="note-input"
           />
+        </div>
+        
+        <div class="field-item photo-field">
+          <label>Foto (opsional)</label>
+          {photoPreviewURL ? (
+            <div class="photo-preview">
+              <img src={photoPreviewURL} alt="Preview" />
+              <button 
+                class="btn-remove-photo"
+                onClick={handleRemovePhoto}
+                type="button"
+              >
+                ✕ Hapus Foto
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              class="btn-add-photo"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isCompressing}
+            >
+              {isCompressing ? '⏳ Memproses...' : '📷 Tambah Foto'}
+            </button>
+          )}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            style="display: none;"
+            onChange={handlePhotoSelect}
+          />
+          <small class="text-muted">Foto akan dikecilkan otomatis (maks ~200 KB)</small>
         </div>
       </div>
 

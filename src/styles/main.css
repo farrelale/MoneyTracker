@@ -2048,3 +2048,331 @@ body {
   margin-bottom: 0.5rem;
   color: var(--text-base);
 }
+
+/* Lock Screen & PIN */
+.lock-screen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--bg-base);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lock-screen-content {
+  width: 100%;
+  max-width: 400px;
+  padding: 2rem;
+  text-align: center;
+}
+
+.lock-screen-header {
+  margin-bottom: 3rem;
+}
+
+.lock-screen-logo {
+  font-size: 2.5rem;
+  font-weight: bold;
+  color: var(--color-primary);
+  margin-bottom: 1rem;
+}
+
+.lock-screen-instruction {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+}
+
+.pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin: 2rem 0;
+}
+
+.pin-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--border-color);
+  transition: all 0.2s;
+}
+
+.pin-dot.filled {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.pin-keypad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 2rem 0;
+}
+
+.pin-keypad-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
+
+.pin-key {
+  aspect-ratio: 1;
+  font-size: 1.5rem;
+  font-weight: 600;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  color: var(--text-base);
+  cursor: pointer;
+  transition: all 0.2s;
+  min-height: 60px;
+}
+
+.pin-key:hover:not(:disabled) {
+  background: var(--bg-hover);
+  transform: scale(1.05);
+}
+
+.pin-key:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.pin-key:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pin-key.empty {
+  background: transparent;
+  border: none;
+}
+
+.pin-key.backspace {
+  font-size: 1.2rem;
+}
+
+.lock-screen-error {
+  color: var(--color-danger);
+  font-size: 0.9rem;
+  margin: 1rem 0;
+  min-height: 1.5rem;
+}
+
+.lock-screen-forgot {
+  margin-top: 2rem;
+  padding: 0.75rem 1.5rem;
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  cursor: not-allowed;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.lock-screen-forgot small {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* PIN Setup/Manage */
+.pin-setup {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: calc(100vh - 120px);
+}
+
+.pin-setup-content {
+  width: 100%;
+  max-width: 400px;
+  text-align: center;
+}
+
+.pin-setup-instruction {
+  font-size: 1.1rem;
+  color: var(--text-base);
+  margin-bottom: 1rem;
+}
+
+.pin-setup-error {
+  color: var(--color-danger);
+  font-size: 0.9rem;
+  margin: 1rem 0;
+  min-height: 1.5rem;
+}
+
+.pin-setup-loading {
+  color: var(--color-primary);
+  font-size: 0.9rem;
+  margin: 1rem 0;
+}
+
+.pin-setup-info {
+  margin-top: 2rem;
+  padding: 1rem;
+  background: var(--bg-elevated);
+  border-radius: 8px;
+  text-align: left;
+}
+
+.pin-setup-info small {
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.setting-warning {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  background: rgba(239, 68, 68, 0.1);
+  border-radius: 6px;
+}
+
+.setting-warning small {
+  color: var(--color-danger);
+  line-height: 1.5;
+}
+
+.menu-item.danger {
+  color: var(--color-danger);
+}
+
+.menu-item.danger .menu-icon {
+  opacity: 0.9;
+}
+
+/* Photo Field */
+.photo-field {
+  flex-direction: column;
+  align-items: flex-start !important;
+}
+
+.btn-add-photo {
+  width: 100%;
+  padding: 1rem;
+  background: var(--bg-elevated);
+  border: 2px dashed var(--border-color);
+  border-radius: 8px;
+  color: var(--text-base);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin: 0.5rem 0;
+}
+
+.btn-add-photo:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--color-primary);
+}
+
+.btn-add-photo:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.photo-preview {
+  width: 100%;
+  margin: 0.5rem 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.photo-preview img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.btn-remove-photo {
+  width: 100%;
+  padding: 0.75rem;
+  background: var(--color-danger);
+  border: none;
+  color: white;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-remove-photo:hover {
+  background: #dc2626;
+}
+
+.photo-thumbnail {
+  width: 60px;
+  height: 60px;
+  border-radius: 6px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+}
+
+.photo-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Photo Modal */
+.photo-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.9);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.photo-modal-content {
+  max-width: 100%;
+  max-height: 90vh;
+  position: relative;
+}
+
+.photo-modal img {
+  max-width: 100%;
+  max-height: 90vh;
+  object-fit: contain;
+}
+
+.photo-modal-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  border-radius: 50%;
+  color: white;
+  font-size: 1.5rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(10px);
+}
+
+.photo-modal-close:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Transaction photo indicator */
+.tx-photo-indicator {
+  margin-left: 0.5rem;
+  font-size: 0.9rem;
+  opacity: 0.7;
+}

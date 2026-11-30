@@ -176,6 +176,7 @@ export function TransactionList() {
                     ) : (
                       <span>{tx.category?.name || 'Kategori tidak ditemukan'}</span>
                     )}
+                    {tx.photoId && <span class="tx-photo-indicator">📷</span>}
                   </div>
                   <div class="tx-meta">
                     {tx.type !== 'transfer' && tx.pocket && (
