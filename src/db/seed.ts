@@ -24,10 +24,10 @@ export async function seedDatabase() {
 
   for (const cat of allDefaultCategories) {
     // Cek apakah kategori bawaan dengan nama ini sudah ada (termasuk yang hidden)
-    const existing = await db.categories
-      .where('[isDefault+type+name]')
-      .equals([1, cat.type, cat.name])
-      .first();
+    const allCategories = await db.categories.toArray();
+    const existing = allCategories.find(
+      c => c.isDefault && c.type === cat.type && c.name === cat.name
+    );
 
     if (!existing) {
       // Belum ada, buat baru
