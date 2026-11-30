@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'preact/hooks';
+import { route } from 'preact-router';
 import { db } from '../db/schema';
 import { 
   PeriodType, 
@@ -13,6 +14,9 @@ import {
 } from '../utils/stats';
 import { formatNumber } from '../utils/calculator';
 import { buildDonutChartConfig, buildBucketedBarChartConfig, buildLineChartConfig, CHART_COLORS } from '../utils/chartConfig';
+import { buildAiContext } from '../utils/ai-context';
+import { loadAiConfig, generateAiSummary } from '../services/ai';
+import { getCachedAiSummary, saveAiSummaryCache } from '../services/ai-cache';
 import type { Chart as ChartType } from 'chart.js';
 
 interface RouteProps {
@@ -30,6 +34,10 @@ export function Stats(_props: RouteProps) {
   const [chartLoaded, setChartLoaded] = useState(false);
   const [chartError, setChartError] = useState<string | null>(null);
   const [periodStartDay, setPeriodStartDay] = useState(25);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [hasAiConfig, setHasAiConfig] = useState(false);
   
   const donutChartRef = useRef<HTMLCanvasElement>(null);
   const barChartRef = useRef<HTMLCanvasElement>(null);
@@ -42,6 +50,11 @@ export function Stats(_props: RouteProps) {
   // Load Chart.js library once on mount
   useEffect(() => {
     loadChartJS();
+  }, []);
+
+  // Check AI config on mount
+  useEffect(() => {
+    checkAiConfig();
   }, []);
 
   // Load data when period changes
@@ -80,6 +93,14 @@ export function Stats(_props: RouteProps) {
     }
   };
 
+  async function checkAiConfig() {
+    const config = await loadAiConfig();
+    setHasAiConfig(!!config && (
+      (config.provider === 'gemini' && !!config.geminiApiKey) ||
+      (config.provider === 'custom' && !!config.customBaseUrl && !!config.customApiKey && !!config.customModel)
+    ));
+  }
+
   const loadData = async () => {
     setLoading(true);
     
@@ -102,6 +123,11 @@ export function Stats(_props: RouteProps) {
       setBucketedData(bucketed);
       setTrendData(trend);
       setSummary(periodSummary);
+      
+      // Load AI summary jika ada config
+      if (hasAiConfig) {
+        await loadAiSummary(period, periodType);
+      }
     } catch (error) {
       console.error('Error loading data:', error);
       setChartError('Gagal memuat data');
@@ -109,6 +135,75 @@ export function Stats(_props: RouteProps) {
       setLoading(false);
     }
   };
+
+  async function loadAiSummary(period: any, periodType: PeriodType) {
+    const config = await loadAiConfig();
+    if (!config) return;
+
+    const periodLabel = getPeriodLabel();
+    
+    // Build safe context
+    const context = await buildAiContext(period, periodType, periodLabel, false);
+    
+    // Check cache first
+    const cached = await getCachedAiSummary(
+      config.provider,
+      config.provider === 'gemini' ? (config.geminiModel || 'gemini-1.5-flash') : (config.customModel || ''),
+      periodType,
+      period,
+      context
+    );
+    
+    if (cached) {
+      setAiSummary(cached);
+      setAiError(null);
+      return;
+    }
+    
+    // No cache, load from API
+    setAiSummary(null);
+    setAiError(null);
+  }
+
+  async function handleRefreshAiSummary() {
+    setAiLoading(true);
+    setAiError(null);
+    
+    try {
+      const config = await loadAiConfig();
+      if (!config) {
+        setAiError('Konfigurasi AI tidak ditemukan');
+        return;
+      }
+      
+      const period = getPeriodByType(periodType, offset, periodStartDay);
+      const periodLabel = getPeriodLabel();
+      const context = await buildAiContext(period, periodType, periodLabel, false);
+      
+      const result = await generateAiSummary(config, context);
+      
+      if (result.success && result.text) {
+        setAiSummary(result.text);
+        setAiError(null);
+        
+        // Save to cache
+        await saveAiSummaryCache(
+          config.provider,
+          config.provider === 'gemini' ? (config.geminiModel || 'gemini-1.5-flash') : (config.customModel || ''),
+          periodType,
+          period,
+          context,
+          result.text
+        );
+      } else {
+        setAiError(result.error || 'Gagal mendapatkan ringkasan AI');
+      }
+    } catch (error: any) {
+      setAiError(error.message || 'Terjadi kesalahan');
+    } finally {
+      setAiLoading(false);
+    }
+  }
 
   const renderCharts = async () => {
     try {
@@ -288,6 +383,60 @@ export function Stats(_props: RouteProps) {
           </div>
         ) : (
           <>
+            {/* AI Summary */}
+            {hasAiConfig ? (
+              <div class="ai-summary-card">
+                <div class="ai-summary-header">
+                  <h2>✨ Ringkasan AI</h2>
+                  <button 
+                    class="btn-refresh"
+                    onClick={handleRefreshAiSummary}
+                    disabled={aiLoading}
+                  >
+                    {aiLoading ? '⏳' : '🔄'}
+                  </button>
+                </div>
+                
+                {aiSummary ? (
+                  <div class="ai-summary-content">
+                    <p>{aiSummary}</p>
+                  </div>
+                ) : aiError ? (
+                  <div class="ai-summary-error">
+                    <p>{aiError}</p>
+                    <button class="btn-retry" onClick={handleRefreshAiSummary}>
+                      Coba Lagi
+                    </button>
+                  </div>
+                ) : (
+                  <div class="ai-summary-empty">
+                    <p>Belum ada ringkasan AI untuk periode ini</p>
+                    <button class="btn-generate" onClick={handleRefreshAiSummary}>
+                      Generate Ringkasan
+                    </button>
+                  </div>
+                )}
+                
+                <button 
+                  class="btn-ask-ai"
+                  onClick={() => route('/ai-chat')}
+                >
+                  💬 Tanya AI
+                </button>
+              </div>
+            ) : (
+              <div class="ai-summary-card ai-setup">
+                <h2>✨ Ringkasan AI</h2>
+                <p>Aktifkan AI untuk mendapatkan insight otomatis tentang keuangan Anda</p>
+                <button 
+                  class="btn-primary"
+                  onClick={() => route('/ai-settings')}
+                >
+                  Atur AI
+                </button>
+              </div>
+            )}
+
             {/* Summary */}
             <div class="stats-summary">
               <div class="summary-item income">
@@ -384,10 +533,6 @@ export function Stats(_props: RouteProps) {
               )}
             </div>
 
-            {/* AI Summary Placeholder */}
-            <div class="ai-summary-placeholder">
-              <p class="placeholder-text">Ringkasan AI akan ditambahkan di Fase 8</p>
-            </div>
           </>
         )}
       </div>

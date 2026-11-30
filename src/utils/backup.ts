@@ -39,9 +39,14 @@ export async function createBackup(): Promise<void> {
     const categories = await db.categories.toArray();
     const budgets = await db.budgets.toArray();
     
-    // Get settings but exclude PIN hash/salt for security
+    // Get settings but exclude PIN hash/salt and AI keys for security
     const allSettings = await db.settings.toArray();
-    const settings = allSettings.filter(s => s.key !== 'pinHash' && s.key !== 'pinSalt');
+    const settings = allSettings.filter(s => 
+      s.key !== 'pinHash' && 
+      s.key !== 'pinSalt' &&
+      s.key !== 'aiGeminiApiKey' &&
+      s.key !== 'aiCustomApiKey'
+    );
     
     // Convert photos to base64
     const photos = await db.photos.toArray();

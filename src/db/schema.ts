@@ -58,6 +58,18 @@ export interface Photo {
   createdAt: number;
 }
 
+export interface AiSummaryCache {
+  id?: number;
+  provider: string;
+  model: string;
+  periodType: string;
+  periodStart: string;
+  periodEnd: string;
+  dataHash: string; // hash dari data untuk deteksi perubahan
+  summary: string; // text hasil AI
+  createdAt: number;
+}
+
 class MoniKuDB extends Dexie {
   transactions!: Table<Transaction>;
   pockets!: Table<Pocket>;
@@ -65,6 +77,7 @@ class MoniKuDB extends Dexie {
   budgets!: Table<Budget>;
   settings!: Table<Setting>;
   photos!: Table<Photo>;
+  aiSummaryCache!: Table<AiSummaryCache>;
 
   constructor() {
     super('MoniKuDB');
@@ -75,6 +88,17 @@ class MoniKuDB extends Dexie {
       budgets: '++id, categoryId',
       settings: 'key',
       photos: '++id'
+    });
+    
+    // Version 2: Add AI summary cache
+    this.version(2).stores({
+      transactions: '++id, date, type, categoryId, pocketId, fromPocketId, toPocketId, deletedAt',
+      pockets: '++id, name, archivedAt',
+      categories: '++id, type, hiddenAt',
+      budgets: '++id, categoryId',
+      settings: 'key',
+      photos: '++id',
+      aiSummaryCache: '++id, [provider+model+periodType+periodStart+periodEnd+dataHash]'
     });
   }
 }

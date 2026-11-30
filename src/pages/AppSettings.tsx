@@ -123,6 +123,21 @@ export function AppSettings(_props: RouteProps) {
         </div>
         
         <div class="setting-group">
+          <h2>AI</h2>
+          
+          <div class="setting-item">
+            <label>Konfigurasi AI (Gemini / Custom)</label>
+            <button 
+              class="btn-secondary"
+              onClick={() => route('/ai-settings')}
+            >
+              Atur AI
+            </button>
+            <small>Aktifkan AI untuk ringkasan dan insight otomatis</small>
+          </div>
+        </div>
+        
+        <div class="setting-group">
           <h2>Keuangan</h2>
           
           <div class="setting-item">
