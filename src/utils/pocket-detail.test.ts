@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../db/schema';
 import { 
@@ -181,7 +182,7 @@ describe('pocket-detail utils', () => {
 
   describe('getPocketTransactions', () => {
     it('should not include future transactions', async () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateString(new Date());
       
       await db.transactions.add({
         type: 'income',
@@ -197,7 +198,7 @@ describe('pocket-detail utils', () => {
       // Transaksi masa depan
       const futureDate = new Date();
       futureDate.setDate(futureDate.getDate() + 10);
-      const futureDateStr = futureDate.toISOString().split('T')[0];
+      const futureDateStr = toLocalDateString(futureDate);
       
       await db.transactions.add({
         type: 'income',

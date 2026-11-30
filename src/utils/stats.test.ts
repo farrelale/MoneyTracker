@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db } from '../db/schema';
 import { 
@@ -162,10 +163,10 @@ describe('Stats Utils', () => {
 
     it('should exclude future transactions', async () => {
       const period: Period = { start: '2026-11-01', end: '2026-11-30' };
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateString(new Date());
       const futureDate = new Date();
       futureDate.setDate(futureDate.getDate() + 10);
-      const futureDateStr = futureDate.toISOString().split('T')[0];
+      const futureDateStr = toLocalDateString(futureDate);
       
       await db.transactions.bulkAdd([
         {
@@ -337,7 +338,7 @@ describe('Stats Utils', () => {
   describe('getPeriodByType', () => {
     it('should generate day period', () => {
       const period = getPeriodByType('day', 0);
-      const today = new Date().toISOString().split('T')[0];
+      const today = toLocalDateString(new Date());
       
       expect(period.start).toBe(today);
       expect(period.end).toBe(today);

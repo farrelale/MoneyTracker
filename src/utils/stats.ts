@@ -1,3 +1,4 @@
+import { toLocalDateString } from './date';
 import { db } from '../db/schema';
 import { Period } from './period';
 
@@ -40,7 +41,7 @@ export async function getCategoryBreakdown(
   period: Period,
   type: 'income' | 'expense' = 'expense'
 ): Promise<CategorySpending[]> {
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
   
   const transactions = await db.transactions
     .where('date')
@@ -108,7 +109,7 @@ export async function getCategoryBreakdown(
  * Agregasi total masuk/keluar per hari untuk bar chart
  */
 export async function getDailyTotals(period: Period): Promise<DailyTotal[]> {
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
   
   const transactions = await db.transactions
     .where('date')
@@ -139,7 +140,7 @@ export async function getDailyTotals(period: Period): Promise<DailyTotal[]> {
   const result: DailyTotal[] = [];
   
   for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-    const dateStr = d.toISOString().split('T')[0];
+    const dateStr = toLocalDateString(d);
     const data = dateMap.get(dateStr) || { income: 0, expense: 0 };
     result.push({
       date: dateStr,
@@ -163,7 +164,7 @@ export async function getBucketedTotals(
   periodType: PeriodType,
   startDay: number
 ): Promise<BucketedTotal[]> {
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
   
   const transactions = await db.transactions
     .where('date')
@@ -264,8 +265,8 @@ export async function getBucketedTotals(
       periodEnd.setDate(periodEnd.getDate() - 1);
       
       monthPeriods.push({
-        start: periodStart.toISOString().split('T')[0],
-        end: periodEnd.toISOString().split('T')[0]
+        start: toLocalDateString(periodStart),
+        end: toLocalDateString(periodEnd)
       });
       
       currentDate.setMonth(currentDate.getMonth() + 1);
@@ -332,7 +333,7 @@ export async function getBalanceTrend(
     // If period hasn't ended, use today as end date
     if (periodEnd > today) periodEnd = new Date(today);
     
-    const endDateStr = periodEnd.toISOString().split('T')[0];
+    const endDateStr = toLocalDateString(periodEnd);
     
     // Calculate total income and expense up to end date
     const transactions = await db.transactions
@@ -377,7 +378,7 @@ export async function getPeriodSummary(period: Period): Promise<{
   expense: number;
   net: number;
 }> {
-  const today = new Date().toISOString().split('T')[0];
+  const today = toLocalDateString(new Date());
   
   const transactions = await db.transactions
     .where('date')
@@ -415,7 +416,7 @@ export function getPeriodByType(
     case 'day': {
       const target = new Date(today);
       target.setDate(target.getDate() + offset);
-      const dateStr = target.toISOString().split('T')[0];
+      const dateStr = toLocalDateString(target);
       return { start: dateStr, end: dateStr };
     }
     
@@ -433,8 +434,8 @@ export function getPeriodByType(
       sunday.setDate(monday.getDate() + 6);
       
       return {
-        start: monday.toISOString().split('T')[0],
-        end: sunday.toISOString().split('T')[0]
+        start: toLocalDateString(monday),
+        end: toLocalDateString(sunday)
       };
     }
     
@@ -462,8 +463,8 @@ export function getPeriodByType(
       periodEnd.setDate(periodEnd.getDate() - 1);
       
       return {
-        start: periodStart.toISOString().split('T')[0],
-        end: periodEnd.toISOString().split('T')[0]
+        start: toLocalDateString(periodStart),
+        end: toLocalDateString(periodEnd)
       };
     }
     
