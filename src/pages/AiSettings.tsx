@@ -70,8 +70,10 @@ export function AiSettings(_props: RouteProps) {
       const models = await fetchGeminiModels(apiKey);
       setGeminiModels(models);
       
-      // Set default model jika belum ada yang dipilih
-      if (!geminiModel || geminiModel === 'gemini-1.5-flash') {
+      // Set default model jika belum ada yang dipilih, atau model tersimpan
+      // tidak ada di daftar (mis. model suara/TTS yang sekarang disaring)
+      const savedStillValid = models.some(m => m.name === geminiModel);
+      if (!geminiModel || geminiModel === 'gemini-1.5-flash' || !savedStillValid) {
         const defaultModel = selectDefaultGeminiModel(models);
         if (defaultModel) {
           setGeminiModel(defaultModel);
