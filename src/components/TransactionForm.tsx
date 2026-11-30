@@ -27,6 +27,7 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
   const [isCompressing, setIsCompressing] = useState(false);
   
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [showPocketPicker, setShowPocketPicker] = useState(false);
@@ -442,17 +443,34 @@ export function TransactionForm({ transactionId }: TransactionFormProps) {
               </button>
             </div>
           ) : (
+            <div class="photo-actions">
+            <button
+              type="button"
+              class="btn-add-photo"
+              onClick={() => cameraInputRef.current?.click()}
+              disabled={isCompressing}
+            >
+              Ambil Foto
+            </button>
             <button
               type="button"
               class="btn-add-photo"
               onClick={() => fileInputRef.current?.click()}
               disabled={isCompressing}
             >
-              {isCompressing ? '⏳ Memproses...' : '📷 Tambah Foto'}
+              {isCompressing ? 'Memproses...' : 'Pilih dari Galeri'}
             </button>
+            </div>
           )}
           <input
             ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            style="display: none;"
+            onChange={handlePhotoSelect}
+          />
+          <input
+            ref={cameraInputRef}
             type="file"
             accept="image/*"
             capture="environment"

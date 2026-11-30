@@ -2855,3 +2855,6 @@ body {
 .storage-warning small {
   color: var(--color-warning);
 }
+
+.photo-actions { display: flex; gap: 8px; }
+.photo-actions .btn-add-photo { flex: 1; }
