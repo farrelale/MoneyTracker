@@ -27,7 +27,7 @@ Aplikasi pencatat uang pribadi untuk HP sendiri (tidak dijual, gratis). Mencatat
 2. **Pocket boleh minus** (utang, kartu kredit).
 3. **Kartu pocket di Home**: geser kiri/kanan untuk melihat saldo tiap pocket (Pocket A > Pocket B > ...). Kartu pertama = total semua.
 4. **Kategori dihapus = soft-delete**: disembunyikan dari pilihan baru. Transaksi lama tetap memakai nama dan emoji lama.
-5. **Kategori bawaan** tidak bisa dihapus permanen, hanya disembunyikan.
+5. **Kategori bawaan boleh dihapus seperti kategori custom (soft-delete)**. Transaksi lama tetap memakai nama dan emoji lama. Ada tombol Pulihkan kategori bawaan. Minimal 1 kategori aktif per jenis.
 6. **Transfer**: pocket asal dan tujuan tidak bisa diedit. Hanya nominal, tanggal, catatan. Salah pocket = hapus lalu buat baru.
 7. **Periode bulanan** mengikuti tanggal mulai (contoh tgl 25: 25 Jan s/d 24 Feb). Dipakai Home, Budget, Stats bulanan.
 8. **Minggu** = Senin s/d Minggu (kalender biasa), tidak ikut periode custom.
@@ -250,8 +250,8 @@ sequenceDiagram
 - Tombol + (tambah transaksi) mengambang di kanan bawah, hanya di Home dan Transaksi
 - Transaction + History digabung jadi tab "Transaksi" (Daftar / Kalender)
 - Budget, Kategori, Export, Backup, Setting ada di "Lainnya"
-- Pocket: ringkasan Aset · Utang · Total, lalu dikelompokkan per tujuan (Daily, Investment, Debt) dengan total per grup, diurutkan dari saldo terbesar
-- Stats: Ringkasan AI di atas, setelah filter Hari/Minggu/Bulan/Tahun, sebelum grafik
+- Pocket: ringkasan Aset · Utang · Total, lalu dikelompokkan per tujuan (Daily, Investment, Debt) dengan total per grup, diurutkan dari saldo terbesar, tombol "Keluarkan dari arsip" untuk pocket yang diarsipkan
+- Stats: Ringkasan AI di atas, setelah filter Hari/Minggu/Bulan/Tahun, sebelum grafik. Grafik Masuk vs Keluar Stats Tahun = 12 batang per periode bulanan, ketuk batang = buka bulan itu.
 - Backup & Restore: tombol info (ⓘ) yang menjelaskan alur backup dan restore
 - Lupa PIN: tombol tetap tampil, fungsinya dibuat di V2
 - Stats > Tren: ketuk titik data = tooltip berisi bulan, Masuk, Keluar, Selisih (target sentuh 48dp)

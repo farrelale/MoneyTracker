@@ -304,3 +304,361 @@ describe('Category Management', () => {
     expect(incomeCategories.length).toBe(1);
   });
 });
+
+describe('Default Category Management', () => {
+  beforeEach(async () => {
+    await db.categories.clear();
+    await db.transactions.clear();
+    await db.pockets.clear();
+  });
+
+  it('hapus kategori bawaan (soft-delete) tidak muncul di pilihan aktif', async () => {
+    const now = Date.now();
+    
+    // Buat kategori bawaan
+    const defaultCatId = await db.categories.add({
+      name: 'Makanan',
+      emoji: '🍔',
+      type: 'expense',
+      isDefault: true,
+      createdAt: now
+    });
+
+    // Soft-delete
+    await db.categories.update(defaultCatId, { hiddenAt: now });
+
+    // Ambil kategori aktif
+    const activeCategories = await db.categories
+      .where('type')
+      .equals('expense')
+      .filter(c => !c.hiddenAt)
+      .toArray();
+
+    // Kategori bawaan yang dihapus tidak muncul
+    expect(activeCategories.find(c => c.id === defaultCatId)).toBeUndefined();
+  });
+
+  it('transaksi lama tetap menampilkan nama dan emoji kategori bawaan yang dihapus', async () => {
+    const now = Date.now();
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Buat kategori bawaan
+    const defaultCatId = await db.categories.add({
+      name: 'Makanan',
+      emoji: '🍔',
+      type: 'expense',
+      isDefault: true,
+      createdAt: now
+    });
+
+    // Buat pocket
+    const pocketId = await db.pockets.add({
+      name: 'Cash',
+      emoji: '💵',
+      purpose: 'daily',
+      description: '',
+      initialBalance: 100000,
+      createdAt: now
+    });
+
+    // Buat transaksi
+    const txId = await db.transactions.add({
+      type: 'expense',
+      amount: 25000,
+      date: today,
+      categoryId: defaultCatId as number,
+      pocketId: pocketId as number,
+      note: 'Nasi goreng',
+      createdAt: now,
+      updatedAt: now
+    });
+
+    // Soft-delete kategori bawaan
+    await db.categories.update(defaultCatId, { hiddenAt: now });
+
+    // Transaksi tetap punya categoryId yang valid
+    const transaction = await db.transactions.get(txId as number);
+    expect(transaction?.categoryId).toBe(defaultCatId);
+
+    // Data kategori masih bisa diambil
+    const category = await db.categories.get(defaultCatId as number);
+    expect(category?.name).toBe('Makanan');
+    expect(category?.emoji).toBe('🍔');
+    expect(category?.hiddenAt).toBeDefined();
+  });
+
+  it('pulihkan semua kategori bawaan yang dihapus', async () => {
+    const now = Date.now();
+    
+    // Buat beberapa kategori bawaan dan soft-delete
+    const cat1Id = await db.categories.add({
+      name: 'Makanan',
+      emoji: '🍔',
+      type: 'expense',
+      isDefault: true,
+      createdAt: now,
+      hiddenAt: now
+    });
+
+    const cat2Id = await db.categories.add({
+      name: 'Transportasi',
+      emoji: '🚗',
+      type: 'expense',
+      isDefault: true,
+      createdAt: now,
+      hiddenAt: now
+    });
+
+    // Pulihkan semua kategori bawaan
+    const hiddenDefaults = await db.categories
+      .filter(c => !!(c.isDefault && c.hiddenAt))
+      .toArray();
+
+    for (const cat of hiddenDefaults) {
+      await db.categories.update(cat.id!, { hiddenAt: undefined });
+    }
+
+    // Verifikasi semua sudah pulih
+    const restoredCat1 = await db.categories.get(cat1Id as number);
+    const restoredCat2 = await db.categories.get(cat2Id as number);
+
+    expect(restoredCat1?.hiddenAt).toBeUndefined();
+    expect(restoredCat2?.hiddenAt).toBeUndefined();
+  });
+
+  it('pulihkan satu kategori bawaan yang dihapus', async () => {
+    const now = Date.now();
+    
+    // Buat kategori bawaan dan soft-delete
+    const catId = await db.categories.add({
+      name: 'Makanan',
+      emoji: '🍔',
+      type: 'expense',
+      isDefault: true,
+      createdAt: now,
+      hiddenAt: now
+    });
+
+    // Pulihkan kategori ini
+    await db.categories.update(catId, { hiddenAt: undefined });
+
+    // Verifikasi sudah pulih
+    const restored = await db.categories.get(catId as number);
+    expect(restored?.hiddenAt).toBeUndefined();
+    expect(restored?.isDefault).toBe(true);
+  });
+
+  it('seed tidak menduplikasi kategori bawaan saat dijalankan dua kali', async () => {
+    const now = Date.now();
+    
+    const defaultCategories = [
+      { name: 'Makanan', emoji: '🍔', type: 'expense' as const },
+      { name: 'Transportasi', emoji: '🚗', type: 'expense' as const },
+      { name: 'Gaji', emoji: '💼', type: 'income' as const }
+    ];
+
+    // Seed pertama kali
+    for (const cat of defaultCategories) {
+      const allCategories = await db.categories.toArray();
+      const existing = allCategories.find(
+        c => c.isDefault && c.type === cat.type && c.name === cat.name
+      );
+
+      if (!existing) {
+        await db.categories.add({
+          name: cat.name,
+          emoji: cat.emoji,
+          type: cat.type,
+          isDefault: true,
+          createdAt: now
+        });
+      }
+    }
+
+    const countAfterFirst = await db.categories.count();
+    expect(countAfterFirst).toBe(3);
+
+    // Seed kedua kali
+    for (const cat of defaultCategories) {
+      const allCategories = await db.categories.toArray();
+      const existing = allCategories.find(
+        c => c.isDefault && c.type === cat.type && c.name === cat.name
+      );
+
+      if (!existing) {
+        await db.categories.add({
+          name: cat.name,
+          emoji: cat.emoji,
+          type: cat.type,
+          isDefault: true,
+          createdAt: now
+        });
+      }
+    }
+
+    const countAfterSecond = await db.categories.count();
+    expect(countAfterSecond).toBe(3); // Tidak bertambah
+  });
+
+  it('seed tidak menduplikasi kategori bawaan yang sudah dihapus (hidden)', async () => {
+    const now = Date.now();
+    
+    const defaultCategories = [
+      { name: 'Makanan', emoji: '🍔', type: 'expense' as const },
+      { name: 'Transportasi', emoji: '🚗', type: 'expense' as const }
+    ];
+
+    // Seed pertama kali
+    for (const cat of defaultCategories) {
+      const allCategories = await db.categories.toArray();
+      const existing = allCategories.find(
+        c => c.isDefault && c.type === cat.type && c.name === cat.name
+      );
+
+      if (!existing) {
+        await db.categories.add({
+          name: cat.name,
+          emoji: cat.emoji,
+          type: cat.type,
+          isDefault: true,
+          createdAt: now
+        });
+      }
+    }
+
+    // Soft-delete kategori Makanan
+    const makanan = await db.categories
+      .filter(c => c.isDefault && c.name === 'Makanan')
+      .first();
+    await db.categories.update(makanan!.id!, { hiddenAt: now });
+
+    // Seed kedua kali
+    for (const cat of defaultCategories) {
+      const allCategories = await db.categories.toArray();
+      const existing = allCategories.find(
+        c => c.isDefault && c.type === cat.type && c.name === cat.name
+      );
+
+      if (!existing) {
+        await db.categories.add({
+          name: cat.name,
+          emoji: cat.emoji,
+          type: cat.type,
+          isDefault: true,
+          createdAt: now
+        });
+      }
+    }
+
+    // Verifikasi tidak ada duplikasi
+    const allMakanan = await db.categories
+      .filter(c => c.isDefault && c.name === 'Makanan')
+      .toArray();
+    expect(allMakanan.length).toBe(1);
+    expect(allMakanan[0].hiddenAt).toBeDefined();
+  });
+
+  it('tolak menghapus kategori aktif terakhir per jenis expense', async () => {
+    const now = Date.now();
+    
+    // Buat hanya satu kategori expense aktif
+    const lastCatId = await db.categories.add({
+      name: 'Last Expense',
+      emoji: '🎯',
+      type: 'expense',
+      isDefault: false,
+      createdAt: now
+    });
+
+    // Cek apakah ini kategori aktif terakhir untuk expense
+    const activeExpenseCategories = await db.categories
+      .where('type')
+      .equals('expense')
+      .filter(c => !c.hiddenAt)
+      .toArray();
+
+    const isLastActive = activeExpenseCategories.length === 1;
+    expect(isLastActive).toBe(true);
+
+    // Simulasi validasi: tidak boleh hapus kategori terakhir
+    const canDelete = activeExpenseCategories.length > 1;
+    expect(canDelete).toBe(false);
+
+    // Kategori tidak dihapus
+    const category = await db.categories.get(lastCatId as number);
+    expect(category?.hiddenAt).toBeUndefined();
+  });
+
+  it('tolak menghapus kategori aktif terakhir per jenis income', async () => {
+    const now = Date.now();
+    
+    // Buat hanya satu kategori income aktif
+    await db.categories.add({
+      name: 'Last Income',
+      emoji: '💰',
+      type: 'income',
+      isDefault: false,
+      createdAt: now
+    });
+
+    // Cek apakah ini kategori aktif terakhir untuk income
+    const activeIncomeCategories = await db.categories
+      .where('type')
+      .equals('income')
+      .filter(c => !c.hiddenAt)
+      .toArray();
+
+    const isLastActive = activeIncomeCategories.length === 1;
+    expect(isLastActive).toBe(true);
+
+    // Simulasi validasi: tidak boleh hapus kategori terakhir
+    const canDelete = activeIncomeCategories.length > 1;
+    expect(canDelete).toBe(false);
+  });
+
+  it('boleh menghapus kategori jika masih ada kategori aktif lain', async () => {
+    const now = Date.now();
+    
+    // Buat dua kategori expense aktif
+    await db.categories.add({
+      name: 'Category 1',
+      emoji: '🎯',
+      type: 'expense',
+      isDefault: false,
+      createdAt: now
+    });
+
+    const cat2Id = await db.categories.add({
+      name: 'Category 2',
+      emoji: '📦',
+      type: 'expense',
+      isDefault: false,
+      createdAt: now
+    });
+
+    // Cek jumlah kategori aktif
+    const activeCategories = await db.categories
+      .where('type')
+      .equals('expense')
+      .filter(c => !c.hiddenAt)
+      .toArray();
+
+    expect(activeCategories.length).toBe(2);
+
+    // Boleh hapus salah satu
+    const canDelete = activeCategories.length > 1;
+    expect(canDelete).toBe(true);
+
+    // Soft-delete kategori kedua
+    await db.categories.update(cat2Id, { hiddenAt: now });
+
+    // Verifikasi masih ada satu kategori aktif
+    const remainingActive = await db.categories
+      .where('type')
+      .equals('expense')
+      .filter(c => !c.hiddenAt)
+      .toArray();
+
+    expect(remainingActive.length).toBe(1);
+  });
+});

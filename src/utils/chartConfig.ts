@@ -1,6 +1,6 @@
 import type { ChartConfiguration } from 'chart.js';
 import { formatNumber } from './calculator';
-import type { CategorySpending, DailyTotal, TrendPoint } from './stats';
+import type { CategorySpending, DailyTotal, BucketedTotal, TrendPoint } from './stats';
 
 /**
  * Warna chart dari CSS variables
@@ -55,7 +55,8 @@ export function buildDonutChartConfig(
 }
 
 /**
- * Build bar chart configuration untuk daily income vs expense
+ * Build bar chart configuration untuk income vs expense
+ * Mendukung label custom dan onClick handler
  */
 export function buildBarChartConfig(
   daily: DailyTotal[]
@@ -98,6 +99,72 @@ export function buildBarChartConfig(
         }
       },
       scales: {
+        y: {
+          beginAtZero: true,
+          ticks: {
+            callback: (value) => `${formatNumber(value as number)}`
+          }
+        }
+      }
+    }
+  };
+}
+
+/**
+ * Build bucketed bar chart configuration untuk income vs expense
+ * Versi baru dengan BucketedTotal
+ */
+export function buildBucketedBarChartConfig(
+  bucketed: BucketedTotal[],
+  onClick?: (barIndex: number) => void
+): ChartConfiguration<'bar'> {
+  return {
+    type: 'bar',
+    data: {
+      labels: bucketed.map(b => b.label),
+      datasets: [
+        {
+          label: 'Masuk',
+          data: bucketed.map(b => b.income),
+          backgroundColor: '#10b981'
+        },
+        {
+          label: 'Keluar',
+          data: bucketed.map(b => b.expense),
+          backgroundColor: '#ef4444'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      onClick: onClick ? (_event, elements) => {
+        if (elements.length > 0) {
+          const index = elements[0].index;
+          onClick(index);
+        }
+      } : undefined,
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top'
+        },
+        tooltip: {
+          callbacks: {
+            label: (context) => {
+              const value = typeof context.parsed.y === 'number' ? context.parsed.y : 0;
+              return `${context.dataset.label}: Rp ${formatNumber(value)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: {
+            autoSkip: bucketed.length > 15, // Auto skip untuk Bulan (>15 hari)
+            maxTicksLimit: bucketed.length > 30 ? 10 : undefined
+          }
+        },
         y: {
           beginAtZero: true,
           ticks: {

@@ -4,7 +4,7 @@ import { db, Pocket } from '../db/schema';
 import { calculatePocketBalance } from '../utils/balance';
 import { formatNumber } from '../utils/calculator';
 import { getBudgetStatus, BudgetStatus } from '../utils/budget';
-import { getCurrentPeriod } from '../utils/period';
+import { getCurrentPeriod, formatPeriodLabelFull } from '../utils/period';
 import { BackupReminder } from '../components/BackupReminder';
 
 interface RouteProps {
@@ -31,6 +31,12 @@ interface RecentTransactionDisplay {
   isTransfer: boolean;
 }
 
+interface PeriodInfo {
+  start: string;
+  end: string;
+  startDay: number;
+}
+
 export function Home(_props: RouteProps) {
   const [pockets, setPockets] = useState<PocketWithBalance[]>([]);
   const [totalBalance, setTotalBalance] = useState(0);
@@ -40,11 +46,13 @@ export function Home(_props: RouteProps) {
   const [totalBudget, setTotalBudget] = useState(0);
   const [totalSpending, setTotalSpending] = useState(0);
   const [recentTransactions, setRecentTransactions] = useState<RecentTransactionDisplay[]>([]);
+  const [periodInfo, setPeriodInfo] = useState<PeriodInfo | null>(null);
 
   useEffect(() => {
     loadBalances();
     loadBudgetSummary();
     loadRecentTransactions();
+    loadPeriodInfo();
   }, []);
 
   const loadBalances = async () => {
@@ -102,6 +110,18 @@ export function Home(_props: RouteProps) {
     setTopBudgets(budgetData.slice(0, 3));
     setTotalBudget(sumBudget);
     setTotalSpending(sumSpending);
+  };
+
+  const loadPeriodInfo = async () => {
+    const periodSetting = await db.settings.get('periodStartDay');
+    const startDay = periodSetting ? parseInt(periodSetting.value) : 25;
+    const period = getCurrentPeriod(startDay);
+    
+    setPeriodInfo({
+      start: period.start,
+      end: period.end,
+      startDay
+    });
   };
 
   const loadRecentTransactions = async () => {
@@ -212,6 +232,13 @@ export function Home(_props: RouteProps) {
       <div class="page-content">
         {/* Backup Reminder */}
         <BackupReminder />
+        
+        {/* Period Label */}
+        {periodInfo && (
+          <div class="period-label-home">
+            {formatPeriodLabelFull(periodInfo.start, periodInfo.end)}
+          </div>
+        )}
         
         {/* Balance Card Slider */}
         <div class="balance-card-container">
