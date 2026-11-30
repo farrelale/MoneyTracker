@@ -8,11 +8,11 @@ export async function calculatePocketBalance(pocketId: number): Promise<number> 
   if (!pocket) return 0;
   
   const transactions = await db.transactions
-    .where('deletedAt').equals(undefined as any)
     .filter(tx => 
-      tx.pocketId === pocketId || 
-      tx.fromPocketId === pocketId || 
-      tx.toPocketId === pocketId
+      !tx.deletedAt &&
+      (tx.pocketId === pocketId || 
+       tx.fromPocketId === pocketId || 
+       tx.toPocketId === pocketId)
     )
     .toArray();
   
@@ -36,7 +36,7 @@ export async function calculatePocketBalance(pocketId: number): Promise<number> 
  * Hitung total saldo semua pocket aktif
  */
 export async function calculateTotalBalance(): Promise<number> {
-  const pockets = await db.pockets.where('archivedAt').equals(undefined as any).toArray();
+  const pockets = await db.pockets.filter(p => !p.archivedAt).toArray();
   let total = 0;
   
   for (const pocket of pockets) {
