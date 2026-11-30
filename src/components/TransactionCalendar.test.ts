@@ -33,8 +33,8 @@ describe('Transaction Calendar Data', () => {
       type: 'expense',
       amount: 50000,
       date: todayStr,
-      categoryId,
-      pocketId,
+      categoryId: categoryId as number,
+      pocketId: pocketId as number,
       note: 'Lunch',
       createdAt: Date.now(),
       updatedAt: Date.now()
@@ -44,8 +44,8 @@ describe('Transaction Calendar Data', () => {
       type: 'income',
       amount: 100000,
       date: todayStr,
-      categoryId,
-      pocketId,
+      categoryId: categoryId as number,
+      pocketId: pocketId as number,
       note: 'Salary',
       createdAt: Date.now(),
       updatedAt: Date.now()
@@ -107,8 +107,8 @@ describe('Transaction Calendar Data', () => {
       type: 'expense',
       amount: 25000,
       date: futureStr,
-      categoryId,
-      pocketId,
+      categoryId: categoryId as number,
+      pocketId: pocketId as number,
       note: 'Future expense',
       createdAt: Date.now(),
       updatedAt: Date.now()
@@ -130,6 +130,35 @@ describe('Transaction Calendar Data', () => {
     const categoryId = categories[0].id!;
     const pocketId = pockets[0].id!;
     
+    // Clear and add fresh data
+    await db.transactions.clear();
+    
+    // Add transaction in current month
+    const now = new Date();
+    const thisMonthStr = now.toISOString().split('T')[0];
+    
+    await db.transactions.add({
+      type: 'expense',
+      amount: 40000,
+      date: thisMonthStr,
+      categoryId: categoryId as number,
+      pocketId: pocketId as number,
+      note: 'This month',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    
+    await db.transactions.add({
+      type: 'income',
+      amount: 50000,
+      date: thisMonthStr,
+      categoryId: categoryId as number,
+      pocketId: pocketId as number,
+      note: 'This month income',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    });
+    
     // Add transaction in previous month
     const prevMonth = new Date();
     prevMonth.setMonth(prevMonth.getMonth() - 1);
@@ -139,15 +168,14 @@ describe('Transaction Calendar Data', () => {
       type: 'expense',
       amount: 30000,
       date: prevMonthStr,
-      categoryId,
-      pocketId,
+      categoryId: categoryId as number,
+      pocketId: pocketId as number,
       note: 'Last month',
       createdAt: Date.now(),
       updatedAt: Date.now()
     });
     
     // Get current month range
-    const now = new Date();
     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
     const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     
